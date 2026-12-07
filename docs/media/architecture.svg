@@ -1,87 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 466" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="1144" height="492" viewBox="0 0 1144 492" role="img" aria-labelledby="title desc">
   <title id="title">Numbiex architecture</title>
-  <desc id="description">Arduino serial data, Android sensors, and sample data enter the native apps. Shared Kotlin code powers the offline workbench. Users can publish recordings through Supabase. The React viewer uses a share token to fetch signed download URLs and a Kotlin/JS codec to read the recordings.</desc>
+  <desc id="desc">Arduino, Android sensors and sample data flow through the native apps and shared Kotlin engine to the local notebook. Publishing connects a notebook to Supabase, which resolves share tokens and issues signed download URLs for the read-only React viewer.</desc>
   <defs>
-    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r=".65" fill="#a1ad9c" opacity=".36"/>
+    <pattern id="dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".8" fill="#354256" opacity=".65"/>
     </pattern>
-    <marker id="arrow" viewBox="0 0 9 9" refX="7" refY="4.5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="m1.5 1.5 5 3-5 3" fill="none" stroke="#466056" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="m2 2 5 3-5 3" fill="none" stroke="#879BB5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
-    <marker id="cloud-arrow" viewBox="0 0 9 9" refX="7" refY="4.5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="m1.5 1.5 5 3-5 3" fill="none" stroke="#8a5c22" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <marker id="green-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="m2 2 5 3-5 3" fill="none" stroke="#71C99F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
-    <g id="board" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5V2m5 3V2m5 3V2M7 19v3m5-3v3m5-3v3"/><rect x="8" y="9" width="8" height="6" rx="1"/></g>
-    <g id="phone" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4M9 11l2-2 2 3 2-2"/></g>
-    <g id="pulse" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13h5l3-7 4 12 3-5h5"/></g>
-    <g id="terminal" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></g>
-    <g id="file" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zm8 0v5h4M9 12h6m-6 4h6"/></g>
-    <g id="database" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0"/></g>
-    <g id="browser" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M3 9h18m-15 6h3l2-3 3 5 2-2h2"/></g>
+    <g id="chip" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/><rect x="9" y="9" width="6" height="6" rx="1"/></g>
+    <g id="phone" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></g>
+    <g id="wave" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-7 4 14 3-7h5"/></g>
+    <g id="compose" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7zm-9 5 9 5 9-5m-9 5v10"/><path d="m7 4 9 5v5"/></g>
+    <g id="kotlin" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M4 4h16l-8 8 8 8H4z"/></g>
+    <g id="file" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/></g>
+    <g id="supabase" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12.5 2 3 14h8v8l10-13h-8.5z"/></g>
+    <g id="browser" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20m-15 5 3 3m0-6-3 3m6 3h4"/></g>
   </defs>
-  <rect x=".5" y=".5" width="1079" height="465" rx="12" fill="#f7f7ef" stroke="#c8cfbf"/>
-  <rect x="1" y="1" width="1078" height="464" rx="12" fill="url(#grid)"/>
-  <g font-family="Inter, Segoe UI, Arial, sans-serif" fill="#172f26">
-    <text x="32" y="43" font-size="27" font-weight="700" letter-spacing="-.65">Numbiex architecture</text>
-    <g font-family="Consolas, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1.1" fill="#486156">
-      <text x="32" y="90">INPUTS</text>
-      <text x="239" y="90">ANDROID / WINDOWS</text>
-      <text x="739" y="90">LOCAL WORKSPACE</text>
-    </g>
+  <style>
+    .title {font: 650 32px 'Bahnschrift', 'Segoe UI', Arial, sans-serif; letter-spacing: -.65px; fill: #F4F7FC;}
+    .label {font: 600 18px 'Segoe UI', Arial, sans-serif; letter-spacing: -.35px; fill: #F3F6FE;}
+    .detail {font: 500 13px 'Segoe UI', Arial, sans-serif; letter-spacing: -.12px;}
+    .group {font: 600 12px 'Cascadia Mono', Consolas, monospace; letter-spacing: 1.15px;}
+    .path-label {font: 500 12px 'Cascadia Mono', Consolas, monospace; fill: #B4D7C6;}
+    .exchange-label {font-size: 10.5px; letter-spacing: -.25px;}
+  </style>
+  <rect width="1144" height="492" rx="18" fill="#090C11"/>
+  <rect x="1" y="1" width="1142" height="490" rx="17" fill="url(#dot-grid)" stroke="#242D3B"/>
+  <text x="36" y="47" class="title">Numbiex architecture</text>
 
-    <rect x="224" y="103" width="469" height="176" rx="13" fill="#edf0e6" stroke="#a8b9a1" stroke-dasharray="5 4"/>
-    <g fill="none" stroke="#57776b" stroke-width="1.6">
-      <path d="M190 139h9q12 0 12 12v39m-21 0h21m-21 51h9q12 0 12-12v-39"/>
-      <path d="M211 190h25" marker-end="url(#arrow)"/>
-      <path d="M423 190h29" marker-end="url(#arrow)"/>
-      <path d="M671 190h59" marker-end="url(#arrow)"/>
-    </g>
-    <g fill="#f7f7ef" stroke="#57776b" stroke-width="1.5">
-      <circle cx="190" cy="139" r="3"/><circle cx="190" cy="190" r="3"/><circle cx="190" cy="241" r="3"/>
-    </g>
-    <g color="#376b57">
-      <use href="#board" x="32" y="127"/><use href="#phone" x="32" y="178"/><use href="#pulse" x="32" y="229"/>
-    </g>
-    <g font-size="17" font-weight="650">
-      <text x="63" y="139">Arduino</text><text x="63" y="190">Phone sensors</text><text x="63" y="241">Sample data</text>
-    </g>
-    <g font-size="12.5" fill="#526359">
-      <text x="63" y="157">USB serial</text><text x="63" y="208">SensorManager</text><text x="63" y="259">Fixtures and Arcade</text>
-    </g>
+  <rect x="32" y="78" width="242" height="272" rx="14" fill="#101A20" fill-opacity=".72" stroke="#24463F"/>
+  <rect x="334" y="78" width="777" height="272" rx="14" fill="#131827" fill-opacity=".72" stroke="#34415D"/>
+  <text x="49" y="102" class="group" fill="#86CDBB">SIGNAL SOURCES</text>
+  <text x="356" y="102" class="group" fill="#A9BAE5">OFFLINE WORKBENCH</text>
 
-    <rect x="244" y="137" width="171" height="106" rx="8" fill="#fffefa" stroke="#abbaaa"/>
-    <use href="#terminal" x="258" y="150" color="#376b57"/>
-    <text x="258" y="198" font-size="19" font-weight="650">Native apps</text>
-    <text x="258" y="220" font-size="13" fill="#526359">Compose Multiplatform</text>
+  <rect x="602" y="360" width="509" height="103" rx="14" fill="#0C1A17" fill-opacity=".78" stroke="#36584A" stroke-dasharray="5 5"/>
+  <rect x="618" y="351" width="153" height="20" rx="5" fill="#090C11"/>
+  <text x="625" y="366" class="group" fill="#99D7B7">OPTIONAL SHARING</text>
 
-    <rect x="460" y="127" width="211" height="126" rx="10" fill="#244439"/>
-    <path d="m475 165 16-16h16l-16 16 16 16h-32z" fill="#b4d998"/>
-    <text x="475" y="209" fill="#f8fbf1" font-size="21" font-weight="650">Shared Kotlin core</text>
-    <text x="475" y="231" fill="#dbe9d3" font-size="13">Codec · Replay · Alert rules</text>
-
-    <rect x="739" y="137" width="309" height="106" rx="8" fill="#fffefa" stroke="#abbaaa"/>
-    <use href="#file" x="754" y="155" color="#376b57"/>
-    <text x="787" y="173" font-size="19" font-weight="650">Recordings &amp; notebooks</text>
-    <text x="787" y="200" fill="#526359" font-family="Consolas, Menlo, monospace" font-size="13">.nmbx files   /   Paired runs</text>
-
-    <path d="M892 243v46q0 10-10 10H602q-10 0-10 10v20" fill="none" stroke="#8a5c22" stroke-width="1.6" marker-end="url(#cloud-arrow)"/>
-    <rect x="711" y="288" width="143" height="22" rx="4" fill="#f7f7ef"/>
-    <text x="723" y="303" fill="#744719" font-family="Consolas, Menlo, monospace" font-size="12">Publish two runs</text>
-
-    <text x="432" y="325" fill="#744719" font-family="Consolas, Menlo, monospace" font-size="12" font-weight="700" letter-spacing="1">OPTIONAL SHARING</text>
-    <rect x="432" y="338" width="239" height="100" rx="9" fill="#f4ecd9" stroke="#c8a96c"/>
-    <use href="#database" x="448" y="352" color="#815322"/>
-    <text x="482" y="370" font-size="19" font-weight="650">Supabase</text>
-    <text x="482" y="393" fill="#6d5738" font-size="13">Auth · Postgres · Storage</text>
-    <text x="482" y="415" fill="#6d5738" font-family="Consolas, Menlo, monospace" font-size="12.5">view-share</text>
-
-    <path d="M812 381H679" fill="none" stroke="#8a5c22" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#cloud-arrow)"/>
-    <path d="M679 398h133" fill="none" stroke="#8a5c22" stroke-width="1.5" marker-end="url(#cloud-arrow)"/>
-    <text x="746" y="372" text-anchor="middle" fill="#744719" font-family="Consolas, Menlo, monospace" font-size="12">Share token</text>
-    <text x="746" y="417" text-anchor="middle" fill="#744719" font-family="Consolas, Menlo, monospace" font-size="12">Signed URLs</text>
-    <rect x="820" y="338" width="228" height="100" rx="9" fill="#fffefa" stroke="#c8a96c"/>
-    <use href="#browser" x="834" y="352" color="#815322"/>
-    <text x="868" y="370" font-size="19" font-weight="650">Read-only viewer</text>
-    <text x="868" y="395" fill="#6d5738" font-size="13">React + Kotlin/JS codec</text>
+  <g fill="none" stroke="#879BB5" stroke-width="1.6">
+    <path d="M256 145h38q11 0 11 11v68m-49 0h49m-49 79h38q11 0 11-11v-68"/>
+    <path d="M305 224h43" marker-end="url(#arrow)"/>
+    <path d="M564 224h48" marker-end="url(#arrow)"/>
+    <path d="M825 224h50" marker-end="url(#arrow)"/>
   </g>
+  <g fill="none" stroke="#71C99F" stroke-width="1.5" marker-end="url(#green-arrow)">
+    <path d="M987 254v38q0 12-12 12H804q-12 0-12 12v61"/>
+    <path d="M883 408h-50" stroke-dasharray="4 4"/>
+    <path d="M825 425h50"/>
+  </g>
+  <rect x="792" y="293" width="93" height="22" rx="5" fill="#131827"/>
+  <text x="838" y="308" text-anchor="middle" class="path-label">Publish runs</text>
+  <text x="854" y="396" text-anchor="middle" class="path-label exchange-label">Token</text>
+  <text x="854" y="449" text-anchor="middle" class="path-label exchange-label">Signed URLs</text>
+    <g transform="translate(49 115)">
+      <rect width="207" height="60" rx="11" fill="#15302D" stroke="#244B45"/>
+      <rect x="12" y="13" width="34" height="34" rx="8" fill="#23473F"/>
+      <use href="#chip" x="17" y="18" color="#77E1C4"/>
+      <text x="58" y="26" class="label">Arduino</text>
+      <text x="58" y="44" class="detail" fill="#77E1C4">DHT11 · USB serial</text>
+    </g>
+    <g transform="translate(49 194)">
+      <rect width="207" height="60" rx="11" fill="#15302D" stroke="#244B45"/>
+      <rect x="12" y="13" width="34" height="34" rx="8" fill="#23473F"/>
+      <use href="#phone" x="17" y="18" color="#77E1C4"/>
+      <text x="58" y="26" class="label">Android sensors</text>
+      <text x="58" y="44" class="detail" fill="#77E1C4">SensorManager</text>
+    </g>
+    <g transform="translate(49 273)">
+      <rect width="207" height="60" rx="11" fill="#15302D" stroke="#244B45"/>
+      <rect x="12" y="13" width="34" height="34" rx="8" fill="#23473F"/>
+      <use href="#wave" x="17" y="18" color="#77E1C4"/>
+      <text x="58" y="26" class="label">Sample data</text>
+      <text x="58" y="44" class="detail" fill="#77E1C4">Fixtures · Arcade</text>
+    </g>
+    <g transform="translate(356 194)">
+      <rect width="208" height="60" rx="11" fill="#172842" stroke="#2E4671"/>
+      <rect x="12" y="13" width="34" height="34" rx="8" fill="#243C64"/>
+      <use href="#compose" x="17" y="18" color="#91B9FF"/>
+      <text x="58" y="26" class="label">Native apps</text>
+      <text x="58" y="44" class="detail" fill="#91B9FF">Android · Windows</text>
+    </g>
+    <g transform="translate(620 194)">
+      <rect width="205" height="60" rx="11" fill="#271D40" stroke="#503779"/>
+      <rect x="12" y="13" width="34" height="34" rx="8" fill="#423064"/>
+      <use href="#kotlin" x="17" y="18" color="#C7ACFF"/>
+      <text x="58" y="26" class="label">Shared Kotlin</text>
+      <text x="58" y="44" class="detail" fill="#C7ACFF">Codec · Replay · Rules</text>
+    </g>
+    <g transform="translate(883 194)">
+      <rect width="210" height="60" rx="11" fill="#32271A" stroke="#634A27"/>
+      <rect x="12" y="13" width="34" height="34" rx="8" fill="#4C3722"/>
+      <use href="#file" x="17" y="18" color="#FFD08A"/>
+      <text x="58" y="26" class="label">Local notebook</text>
+      <text x="58" y="44" class="detail" fill="#FFD08A">Runs · .nmbx files</text>
+    </g>
+    <g transform="translate(620 385)">
+      <rect width="205" height="60" rx="11" fill="#153127" stroke="#2B5943"/>
+      <rect x="12" y="13" width="34" height="34" rx="8" fill="#224938"/>
+      <use href="#supabase" x="17" y="18" color="#78E6A9"/>
+      <text x="58" y="26" class="label">Supabase</text>
+      <text x="58" y="44" class="detail" fill="#78E6A9">Auth · Storage · Postgres</text>
+    </g>
+    <g transform="translate(883 385)">
+      <rect width="210" height="60" rx="11" fill="#192A38" stroke="#2D4F65"/>
+      <rect x="12" y="13" width="34" height="34" rx="8" fill="#244455"/>
+      <use href="#browser" x="17" y="18" color="#8EDAFE"/>
+      <text x="58" y="26" class="label">Share viewer</text>
+      <text x="58" y="44" class="detail" fill="#8EDAFE">React · Kotlin/JS</text>
+    </g>
 </svg>
