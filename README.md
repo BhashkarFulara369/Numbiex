@@ -1,115 +1,109 @@
-<p align="center"><img src="assets/numbiex_logo.png" alt="Numbiex logo" width="180"></p>
+<div align="center">
+  <img src="assets/numbiex_logo.png" width="144" alt="Numbiex logo">
+  <h1>Numbiex</h1>
+  <p><strong>A signal workbench for readings that don’t look right.</strong></p>
+  <p>
+    <a href="https://github.com/BhashkarFulara369/Numbiex/actions/workflows/ci.yml"><img src="https://github.com/BhashkarFulara369/Numbiex/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+    <a href="https://github.com/BhashkarFulara369/Numbiex/releases"><img src="https://img.shields.io/github/v/release/BhashkarFulara369/Numbiex?include_prereleases&amp;label=Preview&amp;color=32b7aa" alt="Latest preview release"></a>
+    <a href="sharedLogic"><img src="https://img.shields.io/badge/Kotlin-Multiplatform-7f52ff?logo=kotlin&amp;logoColor=white" alt="Kotlin Multiplatform"></a>
+    <a href="sharedUI"><img src="https://img.shields.io/badge/Compose-Multiplatform-4285f4?logo=jetpackcompose&amp;logoColor=white" alt="Compose Multiplatform"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748b" alt="MIT license"></a>
+  </p>
+  <p><a href="https://www.youtube.com/watch?v=-VVnKU3mYKg"><strong>Watch the 1-minute demo</strong></a> · <a href="https://github.com/BhashkarFulara369/Numbiex/releases"><strong>Download the preview</strong></a> · <a href="docs/SETUP.md"><strong>Build from source</strong></a></p>
+</div>
 
-# Numbiex
+> My room felt cool. My Arduino said 40 °C. Would my app catch it?
 
-*My room felt cool. My Arduino said forty. Would my app catch it?*
+Numbiex lets you replay that reading, inspect what happened around it, and see which alert rule would fire. Capture an Arduino signal on Windows, use built-in sensors on Android, or start with a sample.
 
-I built Numbiex to investigate that moment. Record a signal, replay the suspicious reading in context, and see which rule would have raised an alert. Start with a DHT11 on an Arduino, the sensors already in your Android phone, or a built-in simulation.
+## Follow the evidence
 
-## One-minute demo
+| Workbench | Pipeline Lab | Notebook | Arcade |
+| :---: | :---: | :---: | :---: |
+| [<img src="docs/media/selected-alert-android.png" width="185" alt="Workbench with the 33 °C alert selected at sequence 15">](docs/media/selected-alert-android.png) | [<img src="docs/media/pipeline-lab-android.png" width="185" alt="Rule comparison showing four permissive events and one sustained event">](docs/media/pipeline-lab-android.png) | [<img src="docs/media/compare-runs-android.png" width="185" alt="Notebook comparing two humidity traces from the paired sample">](docs/media/compare-runs-android.png) | [<img src="docs/media/greenhouse-android.png" width="185" alt="Greenhouse Shift in Arcade">](docs/media/greenhouse-android.png) |
+| Jump to an alert’s value, timestamp, and sequence. | See which spikes and sustained changes trigger each rule. | Label two runs, add notes, and compare a shared channel. | Investigate a stuck probe or packet loss and replay the round’s telemetry. |
+
+*Fresh Android captures using the built-in sample recordings and Arcade.*
+
+## Try it in 60 seconds
+
+1. Install the Android APK or Windows MSI from [GitHub Releases](https://github.com/BhashkarFulara369/Numbiex/releases).
+2. Choose **Home → Open sample alert**. Select the 33 °C alert to locate the exact reading on the trace.
+3. Choose **Compare rules**. Look for the brief spike, sustained rise, and sequence gap. A failed reading or a gap resets the consecutive-reading count.
+4. Open **Home → Open paired sample** to compare two runs, or open **Arcade → Practice** to investigate a simulated fault.
+
+Samples, capture, replay, notebooks, and Arcade practice run offline. An alert explains what the rule saw. Confirm a suspected hardware fault against a reference reading.
+
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph sources["Signal sources"]
+    direction LR
+    Arduino["Arduino / DHT11<br/>Windows USB serial"]
+    Phone["Android sensors<br/>Light · Pressure · Acceleration"]
+    Samples["Built-in samples<br/>Simulator · Arcade telemetry"]
+  end
+
+  subgraph local["Android and Windows · offline workbench"]
+    direction LR
+    Compose["Compose Multiplatform<br/>Workbench · Pipeline Lab · Notebook"]
+    Kotlin["Shared Kotlin logic<br/>Codec · Replay · Rules · Comparison"]
+    Files["Local evidence<br/>.nmbx recordings · Notebooks"]
+    Compose --> Kotlin --> Files
+  end
+
+  subgraph cloud["Optional publishing · Supabase"]
+    direction LR
+    Publish["Publisher sign-in<br/>Auth · Publish API"]
+    Data["Postgres metadata<br/>Private recording storage"]
+    Resolve["view-share Edge Function<br/>Token check · Signed URLs"]
+    Publish --> Data
+    Resolve -->|"Resolve link"| Data
+  end
+
+  Arduino --> Compose
+  Phone --> Compose
+  Samples --> Compose
+  Files -->|"Publish selected runs"| Publish
+  Browser["Read-only browser viewer<br/>React · Kotlin/JS"] -->|"Open share token"| Resolve
+  Data -->|"Download selected recordings"| Browser
+  Kotlin -.->|"Kotlin/JS build"| Browser
+
+  classDef input fill:#edf8f7,stroke:#338b81,color:#102e2b
+  classDef native fill:#e8f0ff,stroke:#5275b0,color:#152b4e
+  classDef cloudNode fill:#eff7e9,stroke:#69934c,color:#203616
+  classDef viewer fill:#f3edff,stroke:#8060ba,color:#362450
+  class Arduino,Phone,Samples input
+  class Compose,Kotlin,Files native
+  class Publish,Data,Resolve cloudNode
+  class Browser viewer
+```
+
+Android and Windows share the Compose screens and Kotlin analysis logic. The React viewer uses a Kotlin/JS build of the same recording codec and comparison engine. Supabase handles publishing, private storage, and revocable share links. [Module boundaries and data invariants](docs/ARCHITECTURE.md)
+
+## Developer setup
+
+| Target | Start here |
+| --- | --- |
+| **Windows** | With Azul Zulu JDK 21, run `.\gradlew.bat :desktopApp:run`. |
+| **Android** | With JDK 21 and SDK Platform 37, run `androidApp` in Android Studio. The app supports Android API 24 and up. |
+| **Web viewer** | With JDK 21 and Node.js 22.12+, run `npm ci` then `npm run start` from the repository root. Vite serves port 8080. |
+| **Arduino** | Upload the example sketch, close Serial Monitor, then select the COM port in **Devices** at **115200 baud, 8-N-1**. |
+
+[Full build and hardware setup](docs/SETUP.md) · [Arduino DHT11 sketch](hardware/arduino-mega-dht11/NumbiexDht11.ino) · [Release packaging](docs/RELEASING.md)
+
+### Publish a comparison
+
+Deploy the Supabase migrations and `view-share` function. Set the viewer’s public Supabase project settings, then use **Publish experiment…** in a notebook to create a browser link. The link gives readers access to the selected runs without an account. [Supabase and viewer setup](docs/SETUP.md#deploy-your-own-backend-and-viewer)
+
+If Vercel displays **“This share link is incomplete or the viewer is not configured”**, open the full link with `?share=…`. If the token is present, check that `VITE_NUMBIEX_SHARE_API` is set for that deployment. Set the public Supabase key alongside it, then redeploy so Vite includes the values in the build. [Vercel troubleshooting](docs/SETUP.md#vercel-troubleshooting)
+
+<details>
+<summary>GitHub video attachment</summary>
 
 https://github.com/user-attachments/assets/16b9f8dd-80df-491c-83c1-23422fc703d3
 
-[Watch the one-minute demo on YouTube](https://www.youtube.com/watch?v=-VVnKU3mYKg)
+</details>
 
-## Reproduce the mystery
-
-1. On Android or Windows, choose **Home → Open sample alert**. The recording contains a brief spike, a sustained rise, and a sequence gap.
-2. Select an alert to jump to the reading that triggered it. Inspect its value, timestamp, and sequence number alongside neighboring readings.
-3. Open **Compare rules**. Compare a threshold that fires after one reading with a rule that requires consecutive readings. Failed readings and sequence gaps reset the consecutive count.
-4. Choose **Home → Open paired sample** to compare two runs on a shared channel. Then try **Arcade → Practice** and open the completed round's telemetry in Workbench.
-
-The sample, simulator, local notebook, and Arcade practice work offline with no account or hardware. Rules explain when an alert fired. Confirming whether a real sensor was wrong still takes a reference measurement or other evidence.
-
-## Run it on your machine
-
-Check [GitHub Releases](https://github.com/BhashkarFulara369/Numbiex/releases) for installable Android or Windows builds.
-
-To build from source, clone the repository and run these commands from its root.
-
-```sh
-git clone https://github.com/BhashkarFulara369/Numbiex.git
-cd Numbiex
-```
-
-- Install **Azul Zulu JDK 21** and point `JAVA_HOME` to it. The wrapper downloads the pinned Gradle version on first use.
-- For Android builds, install **Android SDK Platform 37** in Android Studio and accept the SDK licenses. Set `ANDROID_HOME` to the SDK directory or let Android Studio generate `local.properties` with `sdk.dir`. Android devices and emulators need API 24 or later.
-- Install **Node.js 22.12+** with npm for the web viewer. The first build needs internet access to fetch dependencies.
-
-### Windows desktop
-
-```powershell
-.\gradlew.bat :desktopApp:run
-```
-
-Build an installer with `.\gradlew.bat :desktopApp:packageMsi`. See [release packaging and signing](docs/RELEASING.md) for Android APKs, Windows MSI/MSIX packages, and tagged releases.
-
-### Android
-
-Open the repository in Android Studio and run `androidApp` on a device or emulator, or use the wrapper from PowerShell.
-
-```powershell
-.\gradlew.bat :androidApp:assembleDebug
-.\gradlew.bat :androidApp:installDebug
-```
-
-On macOS or Linux, use `./gradlew` in place of `.\gradlew.bat`. The debug APK is under `androidApp/build/outputs/apk/debug/`. A physical Android device can capture ambient light, air pressure, and acceleration magnitude when its hardware provides those sensors.
-
-### Web share viewer
-
-```sh
-npm ci
-npm run start
-```
-
-Open [http://localhost:8080](http://localhost:8080). The viewer shows its landing screen until you open a configured experiment link. The npm scripts compile shared Kotlin logic to JavaScript before starting Vite. For deployment, run `npm run build` and serve `webApp/dist` from a static HTTPS host.
-
-## Bring your own signal
-
-- **Arduino Mega + DHT11.** Install the Adafruit DHT sensor library and Adafruit Unified Sensor dependency in Arduino IDE. Wire the DHT11 data line to Mega pin 2, connect power and ground per your sensor module, and upload the [example sketch](hardware/arduino-mega-dht11/NumbiexDht11.ino). Close Serial Monitor. In Numbiex on Windows, open **Devices**, refresh the ports, select the Mega's COM port, and connect at **115200 baud, 8-N-1**. The sketch sends CRC-protected `NMBX1` frames every two seconds and explicitly marks failed sensor reads. If no port appears, check the USB data cable and board driver.
-- **Other serial devices.** Open **Devices → Serial inspector** to preview raw lines and map unquoted numeric CSV columns to channels and units. Test the mapping before applying it live. Save the mapping as a `.nmbxp` preset or try the [four-column example](assets/examples/four-column-sensor.nmbxp).
-- **Portable recordings.** Import and export `.nmbx` sessions. The codec reads legacy `NUMBIEX1` and `NUMBIEX2` files and supports named channels in `NUMBIEX3`. Workbench distinguishes verified recordings, recovered incomplete prefixes, and corrupted sessions.
-- **Arcade.** In **Greenhouse Shift**, a frozen probe can hide a rising temperature. In **Packet Post**, missed messages can make a receiver act on stale data. Play offline or try nearby play with a Windows host and Android client on the same trusted Wi-Fi network.
-
-The supported hardware paths are Windows USB serial and built-in Android sensors. HC-05 Bluetooth capture, Android USB serial, and Bluetooth multiplayer are outside the current app's scope.
-
-## Share the evidence with Supabase
-
-Use the notebook to compare two runs and write down what changed. When you publish, **Supabase Auth** signs in the publisher with email and password, **private Storage** holds the recording files, and **Postgres** stores experiment and share metadata with owner-scoped access. The React viewer uses the shared Kotlin/JS codec to show run details, overlay a common channel, and inspect readings, gaps, and recording integrity.
-
-Anyone with the share link can read the published comparison without an account. The `view-share` Edge Function checks the token against its stored hash and returns recording URLs that expire after five minutes. Revoking the link blocks future lookups. Previously issued download URLs expire on their own.
-
-### Deploy your own backend and viewer
-
-1. Create a Supabase project and an email/password user for publishing. Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
-2. Run these commands from the repository root in PowerShell. In a Unix shell, use `cp` in place of `Copy-Item`.
-
-   ```powershell
-   Copy-Item cloud/supabase/config.toml.example cloud/supabase/config.toml
-   supabase login
-   supabase --workdir cloud link --project-ref YOUR_PROJECT_REF
-   supabase --workdir cloud db push
-   supabase --workdir cloud functions deploy view-share --no-verify-jwt
-   ```
-
-   The hosted function receives its service-role key from Supabase. Use only a public publishable or anon key in the app and viewer. [Supabase Edge Function environment variables](https://supabase.com/docs/guides/functions/secrets)
-3. Copy [the viewer environment example](webApp/.env.example) to `webApp/.env.local` and replace the placeholders. Restart the dev server after editing or rebuild the production output before hosting it.
-4. Open the paired sample in Numbiex and choose **Publish experiment…**. Enter your project URL (`https://YOUR_PROJECT_REF.supabase.co`), public key, viewer URL, and publisher credentials. Open the resulting link in a private browser window to check reader access.
-5. To prefill the native publishing settings, export the variables in [the native configuration example](cloud/.env.example) before launching desktop or building Android. The example is a reference file and is not loaded automatically.
-
-## Code map and checks
-
-| Path | Start here for |
-| --- | --- |
-| [`sharedLogic`](sharedLogic) | Recording codecs, replay, thresholds, experiment comparisons, Arcade mechanics, and Kotlin/JS |
-| [`sharedUI`](sharedUI) | Compose screens for Workbench, Devices, Pipeline Lab, the notebook, and Arcade |
-| [`androidApp`](androidApp), [`desktopApp`](desktopApp) | Device sensors, serial ports, file pickers, and nearby play |
-| [`webApp`](webApp), [`cloud/supabase`](cloud/supabase) | React share viewer, database migrations, and the share-resolution function |
-
-```powershell
-.\gradlew.bat :sharedLogic:jvmTest :sharedUI:jvmTest :desktopApp:test :androidApp:testDebugUnitTest :androidApp:assembleDebug
-npm test --workspace webApp
-npm run build
-```
-
-See the [architecture notes](docs/ARCHITECTURE.md), [CI workflow](.github/workflows/ci.yml), [demo walkthrough](docs/DEMO_SCRIPT.md), [project essay](essay.txt), and [MIT license](LICENSE).
+[Demo walkthrough](docs/DEMO_SCRIPT.md) · [Project essay](essay.txt) · [MIT license](LICENSE)
