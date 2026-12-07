@@ -40,6 +40,14 @@ https://github.com/user-attachments/assets/16b9f8dd-80df-491c-83c1-23422fc703d3
 
 Samples, capture, replay, notebooks, and Arcade practice run offline. An alert explains what the rule saw. Confirm a suspected hardware fault against a reference reading.
 
+## Arcade
+
+In **Greenhouse Shift**, the Operator manages the fan and mist while the Engineer checks which probe to trust. In **Packet Post**, the Sender sets the reporting cadence while the Receiver decides when a reading is too old to act on.
+
+Play solo in **Practice**, or choose **Host a friend** on Windows and **Join a friend** on Android. Both devices use the same Wi-Fi. After the round, open its telemetry in Workbench to see when the probe froze or the packets stopped arriving.
+
+[![Nearby Arcade flow showing a Windows host, an Android guest, a shared round, and a Workbench debrief](docs/media/arcade-nearby.svg)](docs/media/arcade-nearby.svg)
+
 ## Architecture
 
 [![Numbiex architecture showing offline capture, shared Kotlin analysis, local notebooks, and optional Supabase publishing](docs/media/architecture.svg)](docs/media/architecture.svg)
