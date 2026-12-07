@@ -1,0 +1,47 @@
+{
+  "format": "NumbiexCsvPreset",
+  "version": 1,
+  "name": "Four-column sensor CSV",
+  "delimiter": ",",
+  "sequenceColumn": 0,
+  "deviceTimeMillisColumn": 1,
+  "channels": [
+    { "name": "Temperature", "unit": "°C", "columnIndex": 2 },
+    { "name": "Humidity", "unit": "%", "columnIndex": 3 }
+  ],
+  "examples": [
+    {
+      "input": "0,2999,22.3,43.0",
+      "expected": {
+        "sequence": 0,
+        "deviceTimeMillis": 2999,
+        "channels": [
+          { "name": "Temperature", "value": 22.3, "unit": "°C" },
+          { "name": "Humidity", "value": 43.0, "unit": "%" }
+        ]
+      }
+    },
+    {
+      "input": "1,6023,22.3,44.0",
+      "expected": {
+        "sequence": 1,
+        "deviceTimeMillis": 6023,
+        "channels": [
+          { "name": "Temperature", "value": 22.3, "unit": "°C" },
+          { "name": "Humidity", "value": 44.0, "unit": "%" }
+        ]
+      }
+    },
+    {
+      "input": "2,9046,22.3,44.0",
+      "expected": {
+        "sequence": 2,
+        "deviceTimeMillis": 9046,
+        "channels": [
+          { "name": "Temperature", "value": 22.3, "unit": "°C" },
+          { "name": "Humidity", "value": 44.0, "unit": "%" }
+        ]
+      }
+    }
+  ]
+}

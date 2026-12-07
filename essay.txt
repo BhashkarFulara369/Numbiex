@@ -1,0 +1,13 @@
+My journey with software began in MIT App Inventor. Curiosity about how apps worked grew into interests in software, machine learning, electronics, and agriculture.
+
+I built BeejX for a national-level language-model competition, contributed to Deepshiva, and explored agriculture through an automated hydroponic system. Working with sensors taught me that collecting a reading is not the same as knowing whether it is trustworthy. A system can behave as programmed and still lead to a poor decision. That question became a starting point for Numbiex.
+
+During JEE preparation, I was drawn to graphs and wanted time to understand how a curve describes change, growth, and unexpected behaviour. I often found the story behind a graph more interesting than the answer to a problem.
+
+I also play the Indian classical flute. An octave higher means twice the frequency: a mathematical relationship I can hear. That connection made me wonder how software could help people experience technical ideas.
+
+Numbiex brings this curiosity into two connected spaces. Workbench lets people record, replay, and compare real or simulated sensor signals. Arcade turns a frozen greenhouse probe or missing network packets into playable decisions. Players see how misleading data affects their choices, even without hardware or signal-processing knowledge.
+
+As a final-year computer science student, I am learning to connect engineering into a product people can understand and enjoy. Kotlin Multiplatform shares signal rules, session formats, and game simulation across Android and desktop. Compose Multiplatform lets me shape each interface while keeping the experience coherent.
+
+I move between mathematics, electronics, software, agriculture, and music. Numbiex is my attempt to let these interests inform one another. I am learning to turn prototypes into useful experiences for people beyond my engineering community, too. I hope someone opens it out of curiosity, plays through a situation, and leaves understanding something new.

@@ -1,0 +1,57 @@
+# Gradle and Kotlin build state
+.gradle/
+.kotlin/
+**/build/
+
+# IDE and operating-system files
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+xcuserdata/
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+
+# Generated UI captures and design-review exports (kept locally, not source files)
+artifacts/
+
+# Unused design/source files and duplicate wizard wrapper (not runtime inputs)
+assets/audio/
+assets/font-source/
+desktopApp/gradle/
+sharedUI/src/commonMain/composeResources/drawable/numbiex_logo.png
+
+# Node dependencies and generated web output
+node_modules/
+**/dist/
+
+# Local environment and credentials
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!.env.*.example
+!**/.env.example
+!**/.env.*.example
+
+# Signing material and local signing configuration
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+signing.properties
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp

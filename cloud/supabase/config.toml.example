@@ -1,0 +1,4 @@
+project_id = "replace-with-your-project-ref"
+
+[functions.view-share]
+verify_jwt = false
