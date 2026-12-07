@@ -1,13 +1,10 @@
 package org.numbiex.project
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,37 +14,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,194 +36,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import kotlinx.coroutines.delay
-import org.numbiex.project.signal.CsvChannelMapping
 import org.numbiex.project.signal.DetectorAlert
-import org.numbiex.project.signal.DetectorSettings
-import org.numbiex.project.signal.NumericCsvAutoDetector
-import org.numbiex.project.signal.NumericCsvPreset
-import org.numbiex.project.signal.NumericCsvPresetEngine
-import org.numbiex.project.signal.PipelineComparisonResult
 import org.numbiex.project.signal.PlotSample
 import org.numbiex.project.signal.ReadingRecord
-import org.numbiex.project.signal.SensorSample
-import org.numbiex.project.signal.SessionIntegrity
 import org.numbiex.project.signal.SessionReplay
-import org.numbiex.project.signal.TelemetryChannelValue
-import org.numbiex.project.signal.ThresholdComparison
-import org.numbiex.project.signal.ThresholdPipeline
 import org.numbiex.project.signal.WorkbenchState
-import org.numbiex.project.signal.availableTelemetryChannels
 import org.numbiex.project.signal.channelValue
-import org.numbiex.project.signal.deriveAlerts
-import org.numbiex.project.signal.symbol
 import org.numbiex.project.theme.NumbiexColors
 import org.numbiex.project.theme.NumbiexTypography
 import kotlin.math.roundToInt
 
-@Composable
-internal fun MobileWorkbench(
-    state: WorkbenchState,
-    replay: SessionReplay?,
-    currentSampleIndex: Int,
-    selectedSampleSequence: Long?,
-    isPlaying: Boolean,
-    speed: Float,
-    onOpenFixture: () -> Unit,
-    onImport: () -> Unit,
-    onPlayPause: () -> Unit,
-    onSeek: (Int) -> Unit,
-    onSpeedChange: (Float) -> Unit,
-    onSelectEvent: (DetectorAlert) -> Unit,
-    sonifyEnabled: Boolean = false,
-    onSonifyChange: (Boolean) -> Unit = {},
-    channels: List<TelemetryChannelValue> = emptyList(),
-    selectedChannelName: String = channels.firstOrNull()?.name.orEmpty(),
-    onSelectedChannel: (String) -> Unit = {},
-    sonificationAvailable: Boolean = true,
-) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onOpenFixture, modifier = Modifier.weight(1f)) { Text("Open sample") }
-            OutlinedButton(onClick = onImport) { Text("Import") }
-        }
-        ReadingsCard(state, Modifier.fillMaxWidth(), compact = true, selectedSample = replay?.samples?.getOrNull(currentSampleIndex))
-        PlotCard(state, currentSampleIndex, replay, selectedSampleSequence, Modifier.fillMaxWidth().height(320.dp))
-        ReplayControls(
-            replay,
-            currentSampleIndex,
-            isPlaying,
-            speed,
-            onPlayPause,
-            onSeek,
-            onSpeedChange,
-            Modifier.fillMaxWidth(),
-            sonifyEnabled,
-            onSonifyChange,
-            channels,
-            selectedChannelName,
-            onSelectedChannel,
-            sonificationAvailable,
-        )
-        EventPanel(state, replay, onSelectEvent, Modifier.fillMaxWidth().heightIn(min = 130.dp, max = 300.dp))
-    }
-}
-
-@Composable
-internal fun ReadingsCard(
-    state: WorkbenchState,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    selectedSample: SensorSample? = null,
-) {
-    val contentModifier = modifier.clip(RoundedCornerShape(14.dp)).background(Panel).padding(horizontal = 16.dp, vertical = 12.dp)
-    val displayedSample = selectedSample ?: state.latestSample
-    val temperature = displayedSample?.channelValue("Temperature")?.let { "${it.value} ${it.unit}" } ?: "— °C"
-    val humidity = displayedSample?.channelValue("Humidity")?.let { "${it.value} ${it.unit}" } ?: "— %"
-    if (compact) {
-        Column(contentModifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            selectedSample?.let {
-                Text(
-                    "Selected — seq ${it.sampleSequence} — ${it.capturedAtNanos / 1_000_000_000L}s",
-                    color = HumidityColor,
-                    fontSize = NumbiexTypography.Label,
-                )
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ReadingValue("Temperature", temperature, TemperatureColor, Modifier.weight(1f))
-                ReadingValue("Humidity", humidity, HumidityColor, Modifier.weight(1f))
-            }
-            ChannelReadings(displayedSample?.channels.orEmpty(), columns = 2)
-            Text(
-                "${if (state.session?.generatedData == true) "Generated data" else state.sourceLabel} — ${state.session?.let {
-                    sessionStatusLabel(
-                        state.sessionIntegrity,
-                        it.complete,
-                        it.integrityHistory,
-                    )
-                } ?: "Waiting for source"}",
-                color = Muted,
-                fontSize = NumbiexTypography.Label,
-            )
-        }
-    } else {
-        Column(contentModifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            selectedSample?.let {
-                Text(
-                    "Selected reading — sequence ${it.sampleSequence} — ${it.capturedAtNanos / 1_000_000_000L}s",
-                    color = HumidityColor,
-                    fontSize = NumbiexTypography.Caption,
-                    style = NumbiexTypography.Tabular,
-                )
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ReadingValue("Temperature", temperature, TemperatureColor, Modifier.weight(1f))
-                ReadingValue("Humidity", humidity, HumidityColor, Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        if (state.session?.generatedData ==
-                            true
-                        ) {
-                            "Generated data"
-                        } else {
-                            state.sourceLabel
-                        },
-                        color = Muted,
-                        fontSize = NumbiexTypography.Label,
-                    )
-                    Text(
-                        state.session?.let { sessionStatusLabel(state.sessionIntegrity, it.complete, it.integrityHistory) }
-                            ?: "Waiting for source",
-                        color = Ink,
-                        fontSize = NumbiexTypography.Label,
-                    )
-                }
-            }
-            ChannelReadings(displayedSample?.channels.orEmpty(), columns = 4)
-        }
-    }
-}
-
-@Composable
-internal fun ChannelReadings(
-    channels: List<TelemetryChannelValue>,
-    columns: Int,
-) {
-    channels.chunked(columns).forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { channel ->
-                ReadingValue(channel.name, "${channel.value}${channel.unit}", Ink, Modifier.weight(1f))
-            }
-            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-        }
-    }
-}
-
-@Composable
-internal fun ReadingValue(
-    label: String,
-    value: String,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        Text(label, color = Muted, fontSize = NumbiexTypography.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            value,
-            color = color,
-            fontSize = NumbiexTypography.Label,
-            style = NumbiexTypography.Tabular,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+internal val FirstPipelineColor = NumbiexColors.Teal
+internal val SecondPipelineColor = NumbiexColors.Blue
 
 @Composable
 internal fun PlotCard(
@@ -685,285 +489,6 @@ internal fun PlotCard(
                     fontSize = NumbiexTypography.Label,
                 )
             }
-        }
-    }
-}
-
-@Composable
-internal fun ReplayControls(
-    replay: SessionReplay?,
-    currentSampleIndex: Int,
-    isPlaying: Boolean,
-    speed: Float,
-    onPlayPause: () -> Unit,
-    onSeek: (Int) -> Unit,
-    onSpeedChange: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-    sonifyEnabled: Boolean = false,
-    onSonifyChange: (Boolean) -> Unit = {},
-    channels: List<TelemetryChannelValue> = emptyList(),
-    selectedChannelName: String = channels.firstOrNull()?.name.orEmpty(),
-    onSelectedChannel: (String) -> Unit = {},
-    sonificationAvailable: Boolean = true,
-) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Panel).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onPlayPause, enabled = replay?.samples?.isNotEmpty() == true) { Text(if (isPlaying) "Pause" else "Play") }
-            TextButton(onClick = {
-                onSpeedChange(
-                    if (speed == 1f) {
-                        4f
-                    } else if (speed == 4f) {
-                        10f
-                    } else {
-                        1f
-                    },
-                )
-            }) {
-                Text("${speed.toInt()}×", color = Ink)
-            }
-            Spacer(Modifier.weight(1f))
-            Text(
-                if (replay ==
-                    null
-                ) {
-                    "No recording"
-                } else {
-                    "${(currentSampleIndex + 1).coerceAtMost(replay.samples.size)} / ${replay.samples.size}"
-                },
-                color = Muted,
-                fontSize = NumbiexTypography.Label,
-                maxLines = 1,
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { onSonifyChange(!sonifyEnabled) }, enabled = sonificationAvailable) {
-                Text(
-                    if (!sonificationAvailable) {
-                        "Sonification muted"
-                    } else if (sonifyEnabled) {
-                        "♫ Sonify on"
-                    } else {
-                        "♫ Sonify replay"
-                    },
-                    color = if (sonifyEnabled) HumidityColor else Ink,
-                    maxLines = 1,
-                )
-            }
-            var channelMenu by remember { mutableStateOf(false) }
-            Box {
-                TextButton(onClick = { channelMenu = true }, enabled = channels.isNotEmpty() && sonifyEnabled) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            selectedChannelName.ifEmpty {
-                                "Channel"
-                            },
-                            color = Muted,
-                            modifier = Modifier.widthIn(max = 120.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        ChevronDownIcon()
-                    }
-                }
-                DropdownMenu(expanded = channelMenu, onDismissRequest = { channelMenu = false }) {
-                    channels.forEach { channel ->
-                        DropdownMenuItem(
-                            text = { Text("${channel.name} — ${channel.unit}") },
-                            onClick = {
-                                onSelectedChannel(channel.name)
-                                channelMenu = false
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        val lastIndex = (replay?.samples?.lastIndex ?: 0).coerceAtLeast(1)
-        Slider(
-            value = currentSampleIndex.toFloat().coerceIn(0f, lastIndex.toFloat()),
-            onValueChange = { onSeek(it.roundToInt().coerceAtMost(replay?.samples?.lastIndex ?: 0)) },
-            valueRange = 0f..lastIndex.toFloat(),
-            enabled = (replay?.samples?.size ?: 0) > 1,
-        )
-    }
-}
-
-@Composable
-internal fun EventPanel(
-    state: WorkbenchState,
-    replay: SessionReplay?,
-    onSelect: (DetectorAlert) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val session = state.session
-    var settings by remember(state.sessionRevision) { mutableStateOf(session?.detectorSettings ?: DetectorSettings()) }
-    val channels = session?.let(::availableTelemetryChannels).orEmpty()
-    val selectedChannel = channels.firstOrNull { it.name == settings.channelName } ?: channels.firstOrNull()
-    var channelMenu by remember { mutableStateOf(false) }
-    var comparisonMenu by remember { mutableStateOf(false) }
-    var thresholdText by remember(state.sessionRevision) { mutableStateOf(settings.threshold.toString()) }
-    LaunchedEffect(settings.threshold) { thresholdText = settings.threshold.toString() }
-    val alerts = remember(session, settings) { session?.copy(detectorSettings = settings)?.let(::deriveAlerts).orEmpty() }
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Panel).padding(12.dp)) {
-        Text("Events", color = Ink, fontSize = NumbiexTypography.TitleSmall)
-        Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    TextButton(onClick = { channelMenu = true }, enabled = selectedChannel != null, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                selectedChannel?.name ?: "No channel",
-                                color = HumidityColor,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            ChevronDownIcon()
-                        }
-                    }
-                    DropdownMenu(expanded = channelMenu, onDismissRequest = { channelMenu = false }) {
-                        channels.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text("${option.name} — ${option.unit}") },
-                                onClick = {
-                                    settings = settings.copy(channelName = option.name)
-                                    channelMenu = false
-                                },
-                            )
-                        }
-                    }
-                }
-                Box {
-                    TextButton(onClick = { comparisonMenu = true }) { Text(settings.comparison.symbol, color = HumidityColor) }
-                    DropdownMenu(expanded = comparisonMenu, onDismissRequest = { comparisonMenu = false }) {
-                        ThresholdComparison.entries.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option.symbol) },
-                                onClick = {
-                                    settings = settings.copy(comparison = option)
-                                    comparisonMenu = false
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            OutlinedTextField(
-                value = thresholdText,
-                onValueChange = { input ->
-                    thresholdText = input
-                    input.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { settings = settings.copy(threshold = it) }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                label = { Text("${selectedChannel?.unit.orEmpty()} — ${settings.requiredConsecutiveSamples}×") },
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        if (alerts.isEmpty()) {
-            Text(
-                if (state.session ==
-                    null
-                ) {
-                    "Open the generated sample to inspect its event."
-                } else {
-                    "No threshold events in this session."
-                },
-                color = Muted,
-                fontSize = NumbiexTypography.Label,
-            )
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(alerts) { alert ->
-                    EventRow(alert, replay?.samples?.size ?: 0) { onSelect(alert) }
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        state.warnings.takeLast(3).forEach { Text(it, color = EventColor, fontSize = NumbiexTypography.Label) }
-    }
-}
-
-@Composable
-internal fun EventRow(
-    alert: DetectorAlert,
-    sampleCount: Int,
-    onClick: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = NumbiexColors.Well),
-    ) {
-        Column(Modifier.padding(10.dp)) {
-            Text("${alert.channelName} threshold", color = EventColor, fontSize = NumbiexTypography.Label)
-            Text(
-                "Sample ${alert.sampleIndex + 1} of $sampleCount — ${alert.value} ${alert.unit}",
-                color = Ink,
-                fontSize = NumbiexTypography.Label,
-            )
-            Text("Sequence ${alert.sampleSequence}", color = Muted, fontSize = NumbiexTypography.Label)
-        }
-    }
-}
-
-internal val FirstPipelineColor = NumbiexColors.Teal
-internal val SecondPipelineColor = NumbiexColors.Blue
-
-internal fun sessionStatusLabel(
-    integrity: SessionIntegrity?,
-    complete: Boolean,
-    history: List<String>,
-): String =
-    when {
-        integrity == SessionIntegrity.CORRUPTED -> "Corrupt — readable prefix"
-
-        integrity == SessionIntegrity.RECOVERED &&
-            history.any {
-                it.contains("re-exported from a corrupted", ignoreCase = true)
-            }
-        -> "Recovered export — source was corrupted"
-
-        integrity == SessionIntegrity.RECOVERED &&
-            history.any {
-                it.contains("re-exported from an incomplete", ignoreCase = true)
-            }
-        -> "Recovered export — source was incomplete"
-
-        integrity == SessionIntegrity.VERIFIED -> "Verified session"
-
-        integrity == SessionIntegrity.RECOVERED -> "Recovered — incomplete"
-
-        !complete -> "Recovered — incomplete"
-
-        else -> "Session ready"
-    }
-
-@Composable
-internal fun LogoLoopDialog(onDismiss: () -> Unit) {
-    val timeline = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            timeline.snapTo(0f)
-            timeline.animateTo(LOGO_REVEAL_SECONDS, tween((LOGO_REVEAL_SECONDS * 1000).toInt(), easing = LinearEasing))
-            delay(LOGO_LOOP_PAUSE_MILLIS)
-        }
-    }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.Black)
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Logo study", color = Muted, fontSize = NumbiexTypography.Label)
-                TextButton(onClick = onDismiss) { Text("Close", color = Ink) }
-            }
-            NumbiexLogo(Modifier.fillMaxWidth(), timeline.value, ink = LogoInk)
         }
     }
 }
