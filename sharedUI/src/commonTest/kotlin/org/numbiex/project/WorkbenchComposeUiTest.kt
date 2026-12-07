@@ -46,7 +46,7 @@ class WorkbenchComposeUiTest {
         onNodeWithText("3 readings").assertIsDisplayed()
         onNodeWithText("Permissive — 4").performClick()
         waitForIdle()
-        onNodeWithText("1 readings").assertIsDisplayed()
+        onNodeWithText("1 reading").assertIsDisplayed()
     }
 
     @Test

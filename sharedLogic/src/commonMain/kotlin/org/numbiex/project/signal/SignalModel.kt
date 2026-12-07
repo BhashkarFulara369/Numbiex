@@ -2,8 +2,6 @@ package org.numbiex.project.signal
 
 import kotlin.math.roundToInt
 
-enum class SignalChannel { TEMPERATURE_CELSIUS, RELATIVE_HUMIDITY_PERCENT }
-
 const val MISSING_LEGACY_CHANNEL_VALUE = Int.MIN_VALUE
 
 enum class ThresholdComparison {
@@ -95,7 +93,9 @@ fun SensorSample.withChannelValue(channelName: String, value: Double, unit: Stri
 }
 
 fun PlotSample.channelValue(channelName: String): TelemetryChannelValue? =
-    SensorSample(sampleSequence, capturedAtNanos, temperatureCelsius, humidityPercent, channels).channelValue(channelName)
+    channels.firstOrNull {
+        canonicalTelemetryChannel(it.name).equals(canonicalTelemetryChannel(channelName), ignoreCase = true)
+    }?.takeIf { it.value.isFinite() }
 
 fun availableTelemetryChannels(session: SignalSession): List<TelemetryChannelValue> {
     val readings = session.records.filterIsInstance<ReadingRecord>().map { it.sample }

@@ -1,6 +1,7 @@
 package org.numbiex.project
 
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.ContentType
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO as ClientCIO
 import io.ktor.client.statement.bodyAsText
@@ -58,6 +59,7 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
     private var remoteName: String = "Player 2"
     private var boundPort: Int? = null
     private var roomToken: String? = null
+    private var inviteAddress: String? = null
     private var guestRole: ArcadeRole? = null
     private var guestName = "Player 2"
     private var assignedGuestName: String? = null
@@ -78,10 +80,19 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
         guestReady = false
         guestName = "Player 2"
         assignedGuestName = null
+        inviteAddress = null
         val token = ByteArray(24).also(SecureRandom()::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
         roomToken = token
         val module: Application.() -> Unit = {
             routing {
+                get("/arcade") {
+                    val invitation = inviteAddress
+                    if (call.request.queryParameters["token"] != roomToken || this@DesktopArcadeRoomController.engine == null || invitation == null) {
+                        call.respondText("Room not found", status = HttpStatusCode.NotFound)
+                    } else {
+                        call.respondText(inviteLandingPage(invitation), ContentType.Text.Html)
+                    }
+                }
                 get("/arcade/join") {
                     if (call.request.queryParameters["token"] != roomToken || this@DesktopArcadeRoomController.engine == null) {
                         call.respondText("Room not found", status = HttpStatusCode.NotFound)
@@ -168,7 +179,13 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
             mutableState.value = ArcadeRoomState(null, null, status = "Could not start nearby host: ${failure.message ?: "port unavailable"}")
             return
         }
-        val invite = "http://${lanAddress()}:${boundPort}/arcade?token=$token"
+        val address = lanAddress() ?: run {
+            leave()
+            mutableState.value = ArcadeRoomState(null, null, status = "Could not find an active Wi-Fi or Ethernet IPv4 address")
+            return
+        }
+        val invite = "http://$address:${boundPort}/arcade?token=$token"
+        inviteAddress = invite
         mutableState.value = ArcadeRoomState(gameEngine.snapshot, hostRole, invite, false, "Room open · waiting for one player", localIsHost = true)
         hostHeartbeatJob = scope.launch {
             while (engine != null && roomToken == token) {
@@ -303,6 +320,7 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
         boundPort = null
         engine = null
         roomToken = null
+        inviteAddress = null
         guestRole = null
         hostRole = null
         assignedGuestName = null
@@ -384,13 +402,83 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
         }
     }
 
-    private fun lanAddress(): String = runCatching {
+    private fun lanAddress(): String? = runCatching {
         NetworkInterface.getNetworkInterfaces().toList()
-            .flatMap { it.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>()
-            .first { it.isSiteLocalAddress && !it.isLoopbackAddress }
-            .hostAddress!!
-    }.getOrDefault("127.0.0.1")
+            .asSequence()
+            .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+            .filterNot(::isVirtualAdapter)
+            .flatMap { network ->
+                val priority = interfacePriority(network)
+                network.inetAddresses.toList()
+                    .filterIsInstance<Inet4Address>()
+                    .filter(::isPrivateIpv4)
+                    .map { priority to it.hostAddress }
+            }
+            .sortedWith(compareBy<Pair<Int, String>> { it.first }.thenBy { it.second })
+            .firstOrNull()
+            ?.second
+    }.getOrNull()
+
+    private fun isVirtualAdapter(network: NetworkInterface): Boolean {
+        val label = "${network.name} ${network.displayName}".lowercase()
+        return listOf("virtual", "vethernet", "hyper-v", "wsl", "vpn", "vmware", "virtualbox", "tap-", "tun", "loopback", "docker", "bluetooth", "teredo")
+            .any { label.contains(it) }
+    }
+
+    private fun interfacePriority(network: NetworkInterface): Int {
+        val label = "${network.name} ${network.displayName}".lowercase()
+        return when {
+            listOf("wi-fi", "wifi", "wlan", "wireless").any(label::contains) -> 0
+            listOf("ethernet", "wired", "lan").any(label::contains) -> 1
+            else -> 2
+        }
+    }
+
+    private fun isPrivateIpv4(address: Inet4Address): Boolean {
+        val octets = address.address.map { it.toInt() and 0xff }
+        return octets[0] == 10 ||
+            (octets[0] == 172 && octets[1] in 16..31) ||
+            (octets[0] == 192 && octets[1] == 168)
+    }
+
+    private fun inviteLandingPage(invitation: String): String {
+        val safeInvitation = invitation
+            .replace("&", "&amp;")
+            .replace("\"", "&quot;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+        return """
+            <!doctype html>
+            <html lang="en">
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <title>Join a Numbiex Arcade room</title>
+              <style>
+                body { margin: 0; padding: 24px; background: #f4f1e9; color: #242521; font: 16px system-ui, sans-serif; }
+                main { max-width: 560px; margin: 8vh auto; padding: 24px; border-radius: 20px; background: white; }
+                h1 { margin-top: 0; font-size: 1.6rem; }
+                li { margin: 12px 0; }
+                input { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #b8b8b2; border-radius: 8px; font: 14px monospace; }
+                .hint { color: #60645f; }
+              </style>
+            </head>
+            <body><main>
+              <h1>Join a Numbiex Arcade room</h1>
+              <p>This invite works while your phone and the host PC are on the same Wi-Fi network.</p>
+              <ol>
+                <li>Tap <strong>Open Numbiex</strong> to open the Android join screen with this invite filled in.</li>
+                <li>If Numbiex is not installed or the button does not open it, copy the invitation below and paste it under <strong>Arcade → Join a friend</strong>.</li>
+                <li>Tap <strong>Join room</strong>.</li>
+              </ol>
+              <p><a href="#" onclick="location.href='numbiex://arcade/join?invite='+encodeURIComponent(document.getElementById('invite').value);return false;">Open Numbiex</a></p>
+              <label for="invite">Invitation address</label>
+              <input id="invite" value="$safeInvitation" readonly onclick="this.select()">
+              <p class="hint">Tap the address to select and copy it. Both devices must use the same Wi-Fi. If the app cannot connect, allow Numbiex through Windows Defender Firewall on Private networks.</p>
+            </main></body>
+            </html>
+        """.trimIndent()
+    }
 
     private fun gameRole(game: ArcadeGame, first: Boolean) = when (game) {
         ArcadeGame.GREENHOUSE_SHIFT -> if (first) ArcadeRole.OPERATOR else ArcadeRole.ENGINEER

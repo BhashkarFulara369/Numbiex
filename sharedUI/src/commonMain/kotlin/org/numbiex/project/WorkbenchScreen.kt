@@ -87,6 +87,8 @@ internal fun SignalWorkbench(
     onConnectSerial: (String, Int, NumericCsvPreset?, (SourceUpdate) -> Unit) -> Unit,
     onDisconnectSerial: () -> Unit,
     arcadeRoomController: ArcadeRoomController?,
+    arcadeJoinInvitation: String? = null,
+    onArcadeJoinInvitationConsumed: () -> Unit = {},
     initialArcadeSoundMuted: Boolean,
     onArcadeSoundMutedChange: (Boolean) -> Unit,
     androidSignalSensors: List<String>,
@@ -113,6 +115,10 @@ internal fun SignalWorkbench(
     var showPipelineLab by rememberSaveable { mutableStateOf(false) }
     var showExperimentNotebook by rememberSaveable { mutableStateOf(false) }
     val activePage = presentation.activePage
+
+    LaunchedEffect(arcadeJoinInvitation) {
+        if (!arcadeJoinInvitation.isNullOrBlank()) viewModel.navigate("Arcade")
+    }
     val librarySection = presentation.librarySection
     var arcadeSoundMuted by rememberSaveable { mutableStateOf(initialArcadeSoundMuted) }
     var sonifyEnabled by rememberSaveable { mutableStateOf(false) }
@@ -131,9 +137,16 @@ internal fun SignalWorkbench(
         liveSourceJob = sourceScope.launch {
             try {
                 source.collect(controller::accept)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                controller.accept(SourceUpdate.Connection(false, "${source.displayName} stopped after an error"))
+                controller.reportWarning("${source.displayName} failed: ${failure.message ?: "source could not be read"}")
             } finally {
                 controller.finishRecording()
-                source.close()
+                runCatching { source.close() }.onFailure {
+                    controller.reportWarning("Could not close ${source.displayName}: ${it.message ?: "source close failed"}")
+                }
                 if (liveSource === source) liveSource = null
             }
         }
@@ -447,7 +460,7 @@ internal fun SignalWorkbench(
                         }
                         }
                     }
-                    "Arcade" -> ArcadeExperience(true, openArcadeTelemetry, arcadeRoomController, arcadeSoundMuted, { muted -> arcadeSoundMuted = muted; onArcadeSoundMutedChange(muted) }) { cue -> if (!arcadeSoundMuted) playPlatformArcadeCue(cue) }
+                    "Arcade" -> ArcadeExperience(true, openArcadeTelemetry, arcadeRoomController, arcadeSoundMuted, { muted -> arcadeSoundMuted = muted; onArcadeSoundMutedChange(muted) }, ::playPlatformArcadeCue)
                     else -> SettingsLanding(selectedBaudRate, onBaudRateChange = { selectedBaudRate = it }, soundMuted = arcadeSoundMuted, onSoundMutedChange = { muted -> arcadeSoundMuted = muted; onArcadeSoundMutedChange(muted) }, modifier = Modifier.fillMaxSize())
                 }
                 }
@@ -536,7 +549,7 @@ internal fun SignalWorkbench(
                         }
                         }
                     }
-                    "Arcade" -> ArcadeExperience(false, openArcadeTelemetry, arcadeRoomController, arcadeSoundMuted, { muted -> arcadeSoundMuted = muted; onArcadeSoundMutedChange(muted) }) { cue -> if (!arcadeSoundMuted) playPlatformArcadeCue(cue) }
+                    "Arcade" -> ArcadeExperience(false, openArcadeTelemetry, arcadeRoomController, arcadeSoundMuted, { muted -> arcadeSoundMuted = muted; onArcadeSoundMutedChange(muted) }, ::playPlatformArcadeCue, arcadeJoinInvitation, onArcadeJoinInvitationConsumed)
                     else -> SettingsLanding(selectedBaudRate, { selectedBaudRate = it }, arcadeSoundMuted, { muted -> arcadeSoundMuted = muted; onArcadeSoundMutedChange(muted) }, Modifier.fillMaxSize())
                 }
                 }

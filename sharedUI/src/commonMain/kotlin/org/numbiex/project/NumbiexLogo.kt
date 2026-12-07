@@ -1,15 +1,13 @@
 package org.numbiex.project
 
-import org.numbiex.project.theme.NumbiexTypography
-
 import org.numbiex.project.theme.NumbiexColors
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,11 +39,12 @@ private const val MarkWidth = 900f
 private const val MarkHeight = 730f
 internal const val LogoRevealSeconds = 1.8f
 private const val WordmarkStartsAt = 1.43f
-private const val ReferenceScale = 1.8f
-private const val ReferenceOffsetX = -430f
-private const val ReferenceOffsetY = -340f
+private const val ReferenceScale = 1.30f
+private const val ReferenceOffsetX = -210f
+private const val ReferenceOffsetY = -225f
 
 private val SketchInk = NumbiexColors.Ink
+internal val LogoInk = Color(0xFFF3F0E7)
 
 private data class ArcComponent(
     val bounds: Rect,
@@ -125,23 +124,23 @@ fun NumbiexLogo(
 
         val letteringProgress = ((time - WordmarkStartsAt) / (LogoRevealSeconds - WordmarkStartsAt))
             .coerceIn(0f, 1f)
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxWidth()
                 .padding(top = 4.dp)
-                .height(60.dp)
                 .clipToBounds()
                 .drawWithContent {
                     clipRect(right = size.width * letteringProgress) { this@drawWithContent.drawContent() }
                 },
             contentAlignment = Alignment.Center,
         ) {
+            val wordmarkSize = minOf(34f, maxWidth.value * .095f).sp
             Text(
                 text = "NUMBIEX",
                 color = ink,
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.Light,
-                fontSize = NumbiexTypography.Label,
-                letterSpacing = 4.sp,
+                fontSize = wordmarkSize,
+                letterSpacing = minOf(5f, wordmarkSize.value * .12f).sp,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )

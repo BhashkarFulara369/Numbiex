@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -115,6 +117,8 @@ internal fun ArcadeExperience(
     soundMuted: Boolean,
     onSoundMutedChange: (Boolean) -> Unit,
     onCue: (ArcadeCue) -> Unit,
+    initialJoinInvitation: String? = null,
+    onJoinInvitationConsumed: () -> Unit = {},
 ) {
     val roomUi by (roomController?.state?.collectAsState() ?: remember { mutableStateOf(ArcadeRoomState(null, null)) })
     val scope = rememberCoroutineScope()
@@ -125,8 +129,18 @@ internal fun ArcadeExperience(
     var screen by remember { mutableStateOf("home") }
     var swapAfterRound by remember { mutableIntStateOf(0) }
     var onlineMode by remember { mutableStateOf(false) }
+    var joinInvitePrefill by remember { mutableStateOf<String?>(null) }
     var lastCueRevision by remember { mutableStateOf<Long?>(null) }
     var lastCuePhase by remember { mutableStateOf<ArcadePhase?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(initialJoinInvitation) {
+        if (!initialJoinInvitation.isNullOrBlank()) {
+            joinInvitePrefill = initialJoinInvitation
+            onlineMode = true
+            screen = "join-lobby"
+            onJoinInvitationConsumed()
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(round?.revision) {
         val current = round ?: return@LaunchedEffect
@@ -152,6 +166,7 @@ internal fun ArcadeExperience(
         val remote = roomUi.snapshot
         if (onlineMode && remote != null) {
             round = remote
+            selectedGame = remote.game
             selectedRole = roomUi.localRole
             if (!roomUi.connected) screen = if (isDesktop) "host-lobby" else "join-lobby"
             else if (roomUi.hostReady && roomUi.guestReady) screen = if (remote.phase == ArcadePhase.DEBRIEF) "debrief" else "round"
@@ -193,7 +208,10 @@ internal fun ArcadeExperience(
     Column(Modifier.fillMaxSize().background(PixelDark).padding(if (isDesktop) 18.dp else 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { onSoundMutedChange(!soundMuted) }) { Text(if (soundMuted) "Sound off" else "Sound on", color = ArcadeMint) }
+            TextButton(onClick = {
+                onSoundMutedChange(!soundMuted)
+                if (soundMuted) onCue(ArcadeCue.SWITCH)
+            }) { Text(if (soundMuted) "Sound off" else "Sound on", color = ArcadeMint) }
             if (screen != "home") OutlinedButton(onClick = { screen = "home" }) { Text("Home") }
         }
         Spacer(Modifier.height(if (isDesktop) 14.dp else 6.dp))
@@ -221,6 +239,7 @@ internal fun ArcadeExperience(
                 isHost = screen == "host-lobby",
                 isDesktop = isDesktop,
                 roomState = roomUi,
+                initialInvitation = joinInvitePrefill,
                 onJoin = { invite, playerName -> scope.launch { roomController?.join(invite, playerName) } },
                 onReady = { roomController?.ready() },
                 onSwapRoles = { roomController?.rematch(true) },
@@ -338,20 +357,19 @@ private fun MissionBriefing(game: ArcadeGame, isDesktop: Boolean, onBack: () -> 
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Card(colors = CardDefaults.cardColors(containerColor = ArcadePanel)) {
-            Row(Modifier.fillMaxWidth().padding(if (isDesktop) 20.dp else 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Image(
-                    painter = painterResource(Res.drawable.arcade_guide_cat),
-                    contentDescription = "Numbiex field guide cat holding a magnifying glass",
-                    modifier = Modifier.size(if (isDesktop) 132.dp else 96.dp),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Choose a scenario", color = ArcadeMint, fontSize = NumbiexTypography.Label)
-                    Text(if (isGreenhouse) "The stuck thermometer" else "The missing messages", color = ArcadeInk, fontSize = if (isDesktop) NumbiexTypography.Headline else NumbiexTypography.HeadlineSmall, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (isGreenhouse) "One thermometer stopped changing. The greenhouse did not. Help the team protect the plants and find out which reading to trust."
-                        else "A warm greenhouse reading is on its way, but some messages will disappear. Keep the receiver from acting on old information.",
-                        color = ArcadeDim,
+            Column(Modifier.fillMaxWidth().padding(if (isDesktop) 20.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (isDesktop) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Image(painterResource(Res.drawable.arcade_guide_cat), "Numbiex field guide cat", Modifier.size(132.dp))
+                        MissionCopy(isGreenhouse, Modifier.weight(1f), isDesktop)
+                    }
+                } else {
+                    Image(
+                        painter = painterResource(Res.drawable.arcade_guide_cat),
+                        contentDescription = "Numbiex field guide cat holding a magnifying glass",
+                        modifier = Modifier.size(120.dp).align(Alignment.CenterHorizontally),
                     )
+                    MissionCopy(isGreenhouse, Modifier.fillMaxWidth(), isDesktop)
                 }
             }
         }
@@ -367,12 +385,31 @@ private fun MissionBriefing(game: ArcadeGame, isDesktop: Boolean, onBack: () -> 
     }
 }
 
+
+@Composable
+private fun MissionCopy(isGreenhouse: Boolean, modifier: Modifier = Modifier, isDesktop: Boolean) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("Choose a scenario", color = ArcadeMint, fontSize = NumbiexTypography.Label)
+        Text(
+            if (isGreenhouse) "The stuck thermometer" else "The missing messages",
+            color = ArcadeInk,
+            fontSize = if (isDesktop) NumbiexTypography.Headline else NumbiexTypography.HeadlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            if (isGreenhouse) "One thermometer stopped changing. The greenhouse did not. Help the team protect the plants and find out which reading to trust."
+            else "A warm greenhouse reading is on its way, but some messages will disappear. Keep the receiver from acting on old information.",
+            color = ArcadeDim,
+        )
+    }
+}
+
 @Composable
 private fun MissionStep(number: String, title: String, description: String) {
     Card(colors = CardDefaults.cardColors(containerColor = NumbiexColors.ForestWash)) {
         Row(Modifier.fillMaxWidth().padding(13.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(number, color = ArcadeAmber, fontSize = NumbiexTypography.Label, fontWeight = FontWeight.Bold)
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, color = ArcadeInk, fontWeight = FontWeight.SemiBold)
                 Text(description, color = ArcadeDim, fontSize = NumbiexTypography.Label)
             }
@@ -397,7 +434,7 @@ private fun GameTile(game: ArcadeGame, selected: Boolean, onClick: (ArcadeGame) 
                 modifier = Modifier.fillMaxWidth().height(if (selected) 58.dp else 48.dp).clip(RoundedCornerShape(9.dp)),
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = ArcadeInk, fontSize = NumbiexTypography.Label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(title, color = ArcadeInk, fontSize = NumbiexTypography.Label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (selected) CheckIcon(ArcadeMint)
             }
         }
@@ -431,12 +468,15 @@ private fun NearbyLobby(
     isHost: Boolean,
     isDesktop: Boolean,
     roomState: ArcadeRoomState,
+    initialInvitation: String? = null,
     onJoin: (String, String) -> Unit,
     onReady: () -> Unit,
     onSwapRoles: () -> Unit,
     onStartPractice: () -> Unit,
 ) {
-    var invitationText by remember(roomState.invitation) { mutableStateOf(roomState.invitation.orEmpty()) }
+    var invitationText by remember(roomState.invitation, initialInvitation) {
+        mutableStateOf(initialInvitation.orEmpty().ifBlank { roomState.invitation.orEmpty() })
+    }
     var playerName by remember { mutableStateOf("Player 2") }
     Column(Modifier.fillMaxWidth().widthIn(max = 680.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (isHost) "Host a nearby room" else "Join a nearby room", color = ArcadeInk, fontSize = NumbiexTypography.HeadlineSmall)
@@ -449,8 +489,15 @@ private fun NearbyLobby(
                     roomState.invitation?.let { invite ->
                         Text("Invite address", color = ArcadeDim, fontSize = NumbiexTypography.Label)
                         QrCodeCanvas(invite, Modifier.size(176.dp).align(Alignment.CenterHorizontally))
-                        Text("Scan this code, or copy the invite address below.", color = ArcadeDim, fontSize = NumbiexTypography.Label)
-                        androidx.compose.foundation.text.selection.SelectionContainer { Text(invite, color = ArcadeAmber, fontSize = NumbiexTypography.Label) }
+                        Text("Scan with your phone camera, open the invite page, then tap Open Numbiex.", color = ArcadeDim, fontSize = NumbiexTypography.Label)
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(invite, color = ArcadeAmber, fontSize = NumbiexTypography.Label, modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1, softWrap = false)
+                        }
+                        Text(
+                            "Both devices must be on the same Wi-Fi. If the phone cannot connect, allow Numbiex through Windows Defender Firewall on Private networks.",
+                            color = ArcadeDim,
+                            fontSize = NumbiexTypography.Caption,
+                        )
                     }
                     Text(roomState.status, color = if (roomState.connected) ArcadeMint else ArcadeDim)
                     if (roomState.connected) {
@@ -462,7 +509,7 @@ private fun NearbyLobby(
                     }
                 } else {
                     if (!roomState.connected) {
-                        if (!isDesktop) Text("Start Host nearby in the Windows Arcade, then paste its invite address here.", color = ArcadeAmber, fontSize = NumbiexTypography.Label)
+                        if (!isDesktop) Text("On Windows, choose Arcade → Host a friend. Scan its QR and tap Open Numbiex, or paste the full invite address below.", color = ArcadeAmber, fontSize = NumbiexTypography.Label)
                         OutlinedTextField(value = playerName, onValueChange = { playerName = it.take(32) }, label = { Text("Player name") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = invitationText, onValueChange = { invitationText = it.take(256) }, label = { Text("Paste Windows invite address") }, modifier = Modifier.fillMaxWidth())
                         Button(onClick = { onJoin(invitationText, playerName) }, enabled = invitationText.startsWith("http://")) { Text("Join room") }
@@ -544,323 +591,4 @@ private fun ArcadeRound(
             }.focusable(),
         ) { Text(if (!canAdvance) advanceLabel else if (state.tick >= 7) "See your round report" else "Play the next moment") }
     }
-}
-
-@Composable
-private fun ActionFeedback(state: ArcadeSnapshot) {
-    val actionEvent = state.timeline.lastOrNull { event ->
-        event.tick == state.tick && event.kind in setOf(
-            "fan_changed", "mist_changed", "probe_checked", "transmit_interval", "freshness_limit", "fresh_requested", "signal",
-        )
-    } ?: return
-    val (title, detail) = when (actionEvent.kind) {
-        "fan_changed" -> if (actionEvent.value == 1.0) "Fan is on" to "The greenhouse will cool faster this moment." else "Fan is off" to "The greenhouse will cool more slowly."
-        "mist_changed" -> if (actionEvent.value == 1.0) "Mist is on" to "Mist helps most when the fan is running too." else "Mist is off" to "Your team is using less water this moment."
-        "probe_checked" -> "Fault recorded" to "The main thermometer is stuck at 22°C. The backup is changing."
-        "transmit_interval" -> "Send rate updated" to "A longer gap saves messages but can hide a quick change."
-        "freshness_limit" -> "Freshness limit updated" to "Readings older than this count will be marked stale."
-        "fresh_requested" -> "Fresh reading requested" to "The next message that arrives will update the receiver."
-        else -> "Message sent" to "Your partner can see your note in the round timeline."
-    }
-    Card(colors = CardDefaults.cardColors(containerColor = NumbiexColors.ArcadeCream)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = ArcadeMint, fontSize = NumbiexTypography.Label, fontWeight = FontWeight.SemiBold)
-            Text(detail, color = ArcadeInk, fontSize = NumbiexTypography.Label)
-        }
-    }
-}
-
-@Composable
-private fun RoleViewCard(state: ArcadeSnapshot, role: ArcadeRole, modifier: Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = ArcadePanel)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (role == ArcadeRole.OPERATOR) "Your greenhouse" else if (role == ArcadeRole.ENGINEER) "Your instruments" else if (role == ArcadeRole.SENDER) "Your station" else "Your receiver", color = ArcadeMint, fontSize = NumbiexTypography.Label)
-            when (role) {
-                ArcadeRole.OPERATOR -> {
-                    Text("Air ${state.greenhouseTemperature.toInt()}°C", color = ArcadeInk, fontSize = NumbiexTypography.Label)
-                    Text("Target 20–28°C — fan ${if (state.fanOn) "on" else "off"} — mist ${if (state.mistOn) "on" else "off"}", color = ArcadeDim, fontSize = NumbiexTypography.Label)
-                }
-                ArcadeRole.ENGINEER -> {
-                    Text("Primary ${state.primaryTemperature.toInt()}°C", color = ArcadeInk, fontSize = NumbiexTypography.Label)
-                    Text("${if (state.primaryFrozen) "Frozen" else "Fresh"} — backup ${state.backupTemperature.toInt()}°C", color = if (state.primaryFrozen) ArcadeRed else ArcadeMint)
-                }
-                ArcadeRole.SENDER -> {
-                    Text("Send every ${state.transmitEveryTicks} moments", color = ArcadeInk, fontSize = NumbiexTypography.Label)
-                    Text("A short burst can be missed", color = ArcadeAmber)
-                }
-                ArcadeRole.RECEIVER -> {
-                    val age = state.lastReceivedTick?.let { state.tick - it } ?: 0
-                    Text("Last ${state.lastReceivedTemperature?.toInt() ?: "—"}°C — age $age", color = ArcadeInk, fontSize = NumbiexTypography.Label)
-                    Text(if (age > state.freshnessLimitTicks) "Stale — game packets only" else "Fresh — game packets only", color = if (age > state.freshnessLimitTicks) ArcadeAmber else ArcadeMint)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlayerControls(state: ArcadeSnapshot, role: ArcadeRole, onAction: (ArcadeAction) -> Unit, modifier: Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = ArcadePanel)) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Choose an action", color = ArcadeInk, fontSize = NumbiexTypography.Label, fontWeight = FontWeight.SemiBold)
-            Text(when (role) {
-                ArcadeRole.OPERATOR -> "The fan cools steadily. Mist has a stronger effect with the fan."
-                ArcadeRole.ENGINEER -> "Checking the probe records the fault for your team."
-                ArcadeRole.SENDER -> "Choose a send interval. Shorter intervals use more messages."
-                ArcadeRole.RECEIVER -> "Set when a reading should count as too old, or request a new one."
-            }, color = ArcadeDim, fontSize = NumbiexTypography.Label)
-            when (role) {
-                ArcadeRole.OPERATOR -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onAction(ArcadeAction.SetFan(!state.fanOn)) }) { Text(if (state.fanOn) "Fan off" else "Fan on") }
-                    OutlinedButton(onClick = { onAction(ArcadeAction.SetMist(!state.mistOn)) }) { Text(if (state.mistOn) "Mist off" else "Mist on") }
-                }
-                ArcadeRole.ENGINEER -> Button(onClick = { onAction(ArcadeAction.CheckProbe) }, enabled = !state.probeChecked) { Text(if (state.probeChecked) "Probe checked" else "Check probe") }
-                ArcadeRole.SENDER -> {
-                    Text("Transmission interval ${state.transmitEveryTicks}", color = ArcadeDim)
-                    Slider(value = state.transmitEveryTicks.toFloat(), onValueChange = { onAction(ArcadeAction.SetTransmitEvery(it.toInt().coerceIn(1, 5))) }, valueRange = 1f..5f, steps = 3)
-                }
-                ArcadeRole.RECEIVER -> {
-                    Text("Stale after ${state.freshnessLimitTicks} moments", color = ArcadeDim)
-                    Slider(value = state.freshnessLimitTicks.toFloat(), onValueChange = { onAction(ArcadeAction.SetFreshnessLimit(it.toInt().coerceIn(1, 5))) }, valueRange = 1f..5f, steps = 3)
-                    OutlinedButton(onClick = { onAction(ArcadeAction.RequestFreshReading) }) { Text("Request a fresh reading") }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArcadeDebrief(
-    state: ArcadeSnapshot,
-    role: ArcadeRole,
-    onSelectEvent: (Int) -> Unit,
-    onRematch: () -> Unit,
-    onSwapRoles: () -> Unit,
-    onOpenTelemetry: () -> Unit,
-) {
-    val outcome = remember(state) { ArcadeRoundScoring.evaluate(state) }
-    val decisiveIndex = remember(state) {
-        val kind = if (state.game == ArcadeGame.GREENHOUSE_SHIFT) "probe_frozen" else "packet_lost"
-        state.timeline.indexOfFirst { it.kind == kind }.takeIf { it >= 0 } ?: state.timeline.lastIndex
-    }
-    var selected by remember(state) { mutableIntStateOf(decisiveIndex) }
-    val selectedEvent = state.timeline.getOrNull(selected)
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Card(colors = CardDefaults.cardColors(containerColor = NumbiexColors.ForestWash)) {
-            Row(Modifier.fillMaxWidth().padding(9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Image(painterResource(Res.drawable.arcade_guide_cat), "Numbiex field guide", Modifier.size(58.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Case finished", color = ArcadeMint, fontSize = NumbiexTypography.Label)
-                    Text(outcome.headline, color = ArcadeInk, fontSize = NumbiexTypography.Label, fontWeight = FontWeight.SemiBold)
-                    Text(outcome.detail, color = ArcadeDim, fontSize = NumbiexTypography.Label)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${"★".repeat(outcome.stars)}${"☆".repeat(3 - outcome.stars)}", color = ArcadeAmber)
-                        Box(Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(8.dp)).background(PixelDark)) {
-                            Box(Modifier.fillMaxWidth(outcome.score / 100f).height(7.dp).clip(RoundedCornerShape(8.dp)).background(ArcadeMint))
-                        }
-                        Text("${outcome.score}", color = ArcadeInk, fontSize = NumbiexTypography.Label, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-        Text("Round report — ${if (state.connection.name == "PRACTICE") "Solo practice" else "Nearby team"}", color = ArcadeAmber, fontSize = NumbiexTypography.Label)
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (maxWidth > 760.dp) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    PixelScene(state, Modifier.fillMaxWidth().height(220.dp))
-                    selectedEvent?.let { EventPerspective(state, it) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onRematch) { Text("Rematch") }
-                        OutlinedButton(onClick = onSwapRoles) { Text("Swap roles") }
-                    }
-                    OutlinedButton(onClick = onOpenTelemetry) { Text("Open telemetry in Workbench") }
-                }
-                EventTimeline(state, selected, { selected = it; onSelectEvent(it) }, Modifier.weight(1f))
-            } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PixelScene(state, Modifier.fillMaxWidth().height(170.dp))
-                selectedEvent?.let { EventPerspective(state, it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = onRematch) { Text("Rematch") }
-                    OutlinedButton(onClick = onSwapRoles) { Text("Swap roles") }
-                }
-                OutlinedButton(onClick = onOpenTelemetry, modifier = Modifier.fillMaxWidth()) { Text("Open telemetry in Workbench") }
-                EventTimeline(state, selected, { selected = it; onSelectEvent(it) }, Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun EventPerspective(state: ArcadeSnapshot, event: ArcadeTimelineEvent) {
-    val firstRole = if (state.game == ArcadeGame.GREENHOUSE_SHIFT) "Operator" else "Sender"
-    val secondRole = if (state.game == ArcadeGame.GREENHOUSE_SHIFT) "Engineer" else "Receiver"
-    val temperatureAtMoment = state.timeline.lastOrNull { it.tick == event.tick && it.kind in setOf("in_range", "out_of_range", "conditions_shift", "packet_received", "packet_lost") }?.value
-    val fanAtMoment = state.timeline.lastOrNull { it.tick <= event.tick && it.kind == "fan_changed" }?.value?.let { it > 0.0 } ?: false
-    val mistAtMoment = state.timeline.lastOrNull { it.tick <= event.tick && it.kind == "mist_changed" }?.value?.let { it > 0.0 } ?: false
-    val intervalAtMoment = state.timeline.lastOrNull { it.tick <= event.tick && it.kind == "transmit_interval" }?.value?.toInt() ?: 1
-    val thresholdAtMoment = state.timeline.lastOrNull { it.tick <= event.tick && it.kind == "freshness_limit" }?.value?.toInt() ?: 1
-    val firstKnows = when (state.game) {
-        ArcadeGame.GREENHOUSE_SHIFT -> "Greenhouse ${(temperatureAtMoment ?: state.greenhouseTemperature).toInt()}°C — fan ${if (fanAtMoment) "on" else "off"}, mist ${if (mistAtMoment) "on" else "off"}"
-        ArcadeGame.PACKET_POST -> "Transmission interval $intervalAtMoment moments — burst loss is a game event"
-    }
-    val secondKnows = when (state.game) {
-        ArcadeGame.GREENHOUSE_SHIFT -> {
-            val backup = temperatureAtMoment ?: state.backupTemperature
-            val primary = if (event.tick >= 3) 22.0 else backup
-            "Probe ${primary.toInt()}°C${if (event.tick >= 3) " (frozen)" else ""} — backup ${backup.toInt()}°C"
-        }
-        ArcadeGame.PACKET_POST -> {
-            val latest = state.timeline.lastOrNull { it.kind == "packet_received" && it.tick <= event.tick }
-            val lastValue = latest?.value ?: 22.0
-            "Last ${lastValue.toInt()}°C — age ${event.tick - (latest?.tick ?: 0)} — stale after $thresholdAtMoment"
-        }
-    }
-    Card(colors = CardDefaults.cardColors(containerColor = NumbiexColors.ForestWash), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("At moment ${event.tick}: ${event.message}", color = ArcadeInk, fontSize = NumbiexTypography.Label)
-            Text("$firstRole knew: $firstKnows", color = ArcadeMint, fontSize = NumbiexTypography.Label)
-            Text("$secondRole knew: $secondKnows", color = ArcadeAmber, fontSize = NumbiexTypography.Label)
-        }
-    }
-}
-
-@Composable
-private fun EventTimeline(state: ArcadeSnapshot, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
-    Column(modifier) {
-        Text("Both players' timeline", color = ArcadeInk, fontSize = NumbiexTypography.Label)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            itemsIndexed(state.timeline) { index, event ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { onSelect(index) },
-                    colors = CardDefaults.cardColors(containerColor = if (index == selected) NumbiexColors.ForestWash else ArcadePanel),
-                ) {
-                    Row(Modifier.padding(9.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${event.tick}", color = ArcadeAmber)
-                        Column {
-                            Text(event.message, color = ArcadeInk, fontSize = NumbiexTypography.Label)
-                            if (index == selected) Text("Both roles can review this moment after the round.", color = ArcadeMint, fontSize = NumbiexTypography.Label)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PixelScene(state: ArcadeSnapshot, modifier: Modifier = Modifier) {
-    val game = state.game
-    val tick = state.tick
-    val motion = rememberInfiniteTransition(label = "arcade scene motion")
-    val fanAngle by motion.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(1_400, easing = LinearEasing), RepeatMode.Restart),
-        label = "fan rotation",
-    )
-    val breeze by motion.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "breeze",
-    )
-    val packetProgress by motion.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1_100, easing = LinearEasing), RepeatMode.Restart),
-        label = "packet travel",
-    )
-    Box(modifier.clip(RoundedCornerShape(14.dp)).background(NumbiexColors.ArcadeCream)) {
-        Image(
-            painter = painterResource(if (game == ArcadeGame.GREENHOUSE_SHIFT) Res.drawable.greenhouse_stage else Res.drawable.packet_post_stage),
-            contentDescription = if (game == ArcadeGame.GREENHOUSE_SHIFT) "Night greenhouse" else "Packet dispatch desk",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            if (game == ArcadeGame.GREENHOUSE_SHIFT) {
-                val fanCenter = Offset(w * .72f, h * .31f)
-                val radius = minOf(w, h) * .075f
-                drawCircle(NumbiexColors.Forest, radius * .9f, fanCenter, style = Stroke(radius * .12f))
-                val bladeAngle = if (state.fanOn) fanAngle else -24f
-                rotate(bladeAngle, fanCenter) {
-                    repeat(4) { blade ->
-                        rotate(blade * 90f, fanCenter) {
-                            drawRoundRect(ArcadeAmber, Offset(fanCenter.x - radius * .13f, fanCenter.y - radius * .84f), androidx.compose.ui.geometry.Size(radius * .26f, radius * .78f))
-                        }
-                    }
-                }
-                drawCircle(if (state.fanOn) ArcadeMint else ArcadeDim, radius * .18f, fanCenter)
-                if (state.mistOn) {
-                    val nozzle = Offset(w * .82f, h * .48f)
-                    repeat(4) { index ->
-                        val spread = (index - 1.5f) * (0.045f + breeze * .012f)
-                        drawLine(NumbiexColors.ArcadeSky.copy(alpha = .55f), nozzle, Offset(nozzle.x - w * (.12f + breeze * .015f), nozzle.y + h * spread), strokeWidth = 2.2f)
-                    }
-                }
-                val probeColor = if (state.primaryFrozen) ArcadeRed else ArcadeMint
-                listOf(.43f, .59f).forEachIndexed { index, x ->
-                    val stem = Offset(w * x, h * .65f)
-                    drawLine(if (index == 0) probeColor else ArcadeMint, stem, Offset(stem.x, stem.y - h * .19f), strokeWidth = 3f)
-                    drawCircle(if (index == 0) probeColor else ArcadeMint, 5f, Offset(stem.x, stem.y - h * .20f))
-                }
-                val sway = (breeze - .5f) * 6f
-                listOf(.27f, .50f, .73f).forEachIndexed { index, x ->
-                    val base = Offset(w * x, h * .82f)
-                    val leaf = Offset(base.x + sway, base.y - h * (.10f + index % 2 * .035f))
-                    drawLine(ArcadeMint, base, leaf, strokeWidth = 4f)
-                    drawCircle(NumbiexColors.ArcadeLeaf, 7f, leaf)
-                }
-            } else {
-                val sender = Offset(w * .20f, h * .53f)
-                val receiver = Offset(w * .81f, h * .53f)
-                val route = Path().apply { moveTo(sender.x, sender.y); cubicTo(w * .38f, h * .35f, w * .62f, h * .70f, receiver.x, receiver.y) }
-                drawPath(route, ArcadeMint.copy(alpha = .75f), style = Stroke(3f))
-                drawCircle(ArcadeMint, 8f, sender)
-                drawCircle(if (state.lostPacketTicks.contains(tick) || state.roleViewIsStale()) ArcadeAmber else ArcadeMint, 10f, receiver)
-                if (tick in ArcadeEngine.PACKET_LOSS_TICKS || tick in state.lostPacketTicks) {
-                    val drop = Offset(w * .51f, h * .52f)
-                    drawLine(ArcadeRed, Offset(drop.x - 10f, drop.y - 10f), Offset(drop.x + 10f, drop.y + 10f), 4f)
-                    drawLine(ArcadeRed, Offset(drop.x + 10f, drop.y - 10f), Offset(drop.x - 10f, drop.y + 10f), 4f)
-                } else {
-                    val t = packetProgress
-                    val packet = Offset(w * (.20f + .61f * t), h * (.53f + .03f * kotlin.math.sin(t * 6.2831855f)))
-                    drawRoundRect(ArcadeAmber, Offset(packet.x - 8f, packet.y - 7f), androidx.compose.ui.geometry.Size(16f, 14f))
-                }
-                state.lastReceivedTemperature?.let { value ->
-                    val age = (state.tick - (state.lastReceivedTick ?: state.tick)).coerceAtLeast(0)
-                    drawCircle(if (age > state.freshnessLimitTicks) ArcadeRed else ArcadeMint, 5f, Offset(receiver.x, receiver.y - 30f))
-                }
-            }
-        }
-        Text(
-            if (game == ArcadeGame.GREENHOUSE_SHIFT) "Fan ${if (state.fanOn) "on" else "off"} — mist ${if (state.mistOn) "on" else "off"} — probe ${if (state.primaryFrozen) "frozen" else "live"}"
-            else "Sender → receiver — ${if (state.lastReceivedTick?.let { state.tick - it > state.freshnessLimitTicks } == true) "reading stale" else "reading ${state.lastReceivedTemperature?.toInt()?.let { "${it}°C" } ?: "waiting"}"}",
-            color = ArcadeInk,
-            fontSize = NumbiexTypography.Label,
-            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
-                .clip(RoundedCornerShape(6.dp)).background(NumbiexColors.Ink.copy(alpha = .82f)).padding(horizontal = 8.dp, vertical = 5.dp),
-        )
-    }
-}
-
-private fun ArcadeSnapshot.roleViewIsStale(): Boolean = lastReceivedTick?.let { tick - it > freshnessLimitTicks } == true
-
-private fun defaultRole(game: ArcadeGame) = if (game == ArcadeGame.GREENHOUSE_SHIFT) ArcadeRole.OPERATOR else ArcadeRole.SENDER
-private fun partnerRole(game: ArcadeGame, role: ArcadeRole) = if (game == ArcadeGame.GREENHOUSE_SHIFT) {
-    if (role == ArcadeRole.OPERATOR) ArcadeRole.ENGINEER else ArcadeRole.OPERATOR
-} else if (role == ArcadeRole.SENDER) ArcadeRole.RECEIVER else ArcadeRole.SENDER
-private fun roleTitle(role: ArcadeRole) = when (role) {
-    ArcadeRole.OPERATOR -> "Operator"
-    ArcadeRole.ENGINEER -> "Engineer"
-    ArcadeRole.SENDER -> "Sender"
-    ArcadeRole.RECEIVER -> "Receiver"
-}
-private fun roleDescription(role: ArcadeRole, game: ArcadeGame) = when (role) {
-    ArcadeRole.OPERATOR -> "Use the fan and mist to keep the plants comfortable."
-    ArcadeRole.ENGINEER -> "Compare the two thermometers and flag the one that is stuck."
-    ArcadeRole.SENDER -> "Pick how often messages are sent."
-    ArcadeRole.RECEIVER -> "Spot old information and ask for a fresh message."
 }

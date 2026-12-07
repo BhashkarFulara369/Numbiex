@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -175,7 +177,7 @@ internal fun ExperimentNotebookDialog(
 
             val selected = state.experiments.firstOrNull { it.id == state.selectedExperimentId }
             if (selected != null) {
-                Divider(color = NumbiexColors.Border)
+                HorizontalDivider(color = NumbiexColors.Border)
                 Text(selected.title, color = Ink, fontSize = NumbiexTypography.Label)
                 if (selected.note.isNotBlank()) Text(selected.note, color = Muted)
                 selected.runs.forEachIndexed { index, run ->
@@ -333,16 +335,17 @@ internal fun PublishExperimentDialog(
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (working) "Publishing…" else "Sign in and publish") }
             shareUrl?.let { link ->
-                SelectionContainer { Text("Share URL: $link", color = HumidityColor) }
+                SelectionContainer {
+                    Text("Share URL: $link", color = HumidityColor, modifier = Modifier.horizontalScroll(rememberScrollState()), maxLines = 1, softWrap = false)
+                }
                 OutlinedButton(
                     enabled = !working,
                     onClick = {
                         scope.launch {
                             val cloud = service ?: SupabaseExperimentService(projectUrl, anonKey).also { service = it }
-                            var login = activeLogin
                             runCatching {
-                                if (login == null) login = cloud.signIn(email, password)
-                                cloud.revoke(login!!, publishedId!!)
+                                val authenticated = activeLogin ?: cloud.signIn(email, password)
+                                cloud.revoke(authenticated, requireNotNull(publishedId))
                             }.onSuccess { status = "Share revoked. New download URLs can no longer be issued." }
                                 .onFailure { status = "Could not revoke share: ${it.message}" }
                         }
@@ -385,19 +388,25 @@ internal fun CompareRunsDialog(
                     OutlinedButton(onClick = { onChannelChange(channel) }, modifier = Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (channel.name == comparison.channelName) CheckIcon()
-                            Text("${channel.name} — ${channel.unit}")
+                            Text("${channel.name} — ${channel.unit}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
             RunComparisonChart(comparison, Modifier.fillMaxWidth().height(if (isDesktop) 340.dp else 260.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (isDesktop) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RunSummaryCard(experiment.runs[0], comparison.first, Modifier.weight(1f))
                 RunSummaryCard(experiment.runs[1], comparison.second, Modifier.weight(1f))
+            } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RunSummaryCard(experiment.runs[0], comparison.first, Modifier.fillMaxWidth())
+                RunSummaryCard(experiment.runs[1], comparison.second, Modifier.fillMaxWidth())
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (isDesktop) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { onOpenRun(experiment.runs[0]) }, modifier = Modifier.weight(1f)) { Text("Open ${experiment.runs[0].label} in replay") }
                 OutlinedButton(onClick = { onOpenRun(experiment.runs[1]) }, modifier = Modifier.weight(1f)) { Text("Open ${experiment.runs[1].label} in replay") }
+            } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onOpenRun(experiment.runs[0]) }, modifier = Modifier.fillMaxWidth()) { Text("Open ${experiment.runs[0].label} in replay") }
+                OutlinedButton(onClick = { onOpenRun(experiment.runs[1]) }, modifier = Modifier.fillMaxWidth()) { Text("Open ${experiment.runs[1].label} in replay") }
             }
         }
     }

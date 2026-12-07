@@ -3,10 +3,10 @@ package org.numbiex.project
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 
-internal actual fun playPlatformPcm(bytes: ByteArray) {
+internal actual fun playPlatformPcm(bytes: ByteArray, sampleRate: Int) {
     Thread {
         runCatching {
-            val format = AudioFormat(ArcadeSampleRate.toFloat(), 16, 1, true, false)
+            val format = AudioFormat(sampleRate.toFloat(), 16, 1, true, false)
             val line = AudioSystem.getSourceDataLine(format)
             line.open(format)
             line.start()

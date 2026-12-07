@@ -1,5 +1,6 @@
 package org.numbiex.project
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -21,6 +22,7 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     private val workbenchHolder by lazy { ViewModelProvider(this)[WorkbenchHolder::class.java] }
+    private var arcadeJoinInvitation by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -28,6 +30,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.rgb(246, 244, 238), android.graphics.Color.BLACK),
         )
         super.onCreate(savedInstanceState)
+        arcadeJoinInvitation = invitationFrom(intent)
 
         setContent {
             val context = LocalContext.current
@@ -40,10 +43,12 @@ class MainActivity : ComponentActivity() {
             var importedPresetBytes by remember { mutableStateOf<ByteArray?>(null) }
             var pendingPresetBytes by remember { mutableStateOf<ByteArray?>(null) }
             val openSession = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                importedBytes = uri?.let { selected ->
+                if (uri != null) {
                     runCatching {
-                        context.contentResolver.openInputStream(selected)?.use { it.readBytes() }
-                    }.getOrNull()
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: error("The selected recording could not be opened")
+                    }.onSuccess { importedBytes = it }
+                        .onFailure { workbenchHolder.controller.reportWarning("Could not open recording: ${it.message ?: "file access failed"}") }
                 }
             }
             val saveSession = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -52,13 +57,17 @@ class MainActivity : ComponentActivity() {
                     runCatching {
                         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
                             ?: error("Could not write the session file")
-                    }
+                    }.onFailure { workbenchHolder.controller.reportWarning("Could not save recording: ${it.message ?: "file access failed"}") }
                 }
                 pendingExportBytes = null
             }
             val openPreset = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                importedPresetBytes = uri?.let { selected ->
-                    runCatching { context.contentResolver.openInputStream(selected)?.use { it.readBytes() } }.getOrNull()
+                if (uri != null) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: error("The selected CSV preset could not be opened")
+                    }.onSuccess { importedPresetBytes = it }
+                        .onFailure { workbenchHolder.controller.reportWarning("Could not open CSV preset: ${it.message ?: "file access failed"}") }
                 }
             }
             val savePreset = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -67,7 +76,7 @@ class MainActivity : ComponentActivity() {
                     runCatching {
                         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
                             ?: error("Could not write the preset file")
-                    }
+                    }.onFailure { workbenchHolder.controller.reportWarning("Could not save CSV preset: ${it.message ?: "file access failed"}") }
                 }
                 pendingPresetBytes = null
             }
@@ -75,8 +84,10 @@ class MainActivity : ComponentActivity() {
                 workbenchController = workbenchHolder.controller,
                 workbenchViewModel = workbenchHolder.uiModel,
                 arcadeRoomController = workbenchHolder.arcadeRooms,
+                arcadeJoinInvitation = arcadeJoinInvitation,
+                onArcadeJoinInvitationConsumed = { arcadeJoinInvitation = null },
                 experimentNotebookStorage = notebookStorage,
-                initialArcadeSoundMuted = audioPreferences.getBoolean("arcade_sound_muted", false),
+                initialArcadeSoundMuted = audioPreferences.getBoolean("arcade_sound_muted", true),
                 onArcadeSoundMutedChange = { muted -> audioPreferences.edit().putBoolean("arcade_sound_muted", muted).apply() },
                 importedSessionBytes = importedBytes,
                 onImportSession = { openSession.launch(arrayOf("application/octet-stream", "*/*")) },
@@ -100,6 +111,17 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        arcadeJoinInvitation = invitationFrom(intent)
+    }
+
+    private fun invitationFrom(intent: Intent?): String? = intent?.data
+        ?.takeIf { it.scheme == "numbiex" && it.host == "arcade" && it.path == "/join" }
+        ?.getQueryParameter("invite")
+        ?.takeIf(String::isNotBlank)
 }
 
 private class AndroidExperimentNotebookStorage(private val directory: File) : ExperimentNotebookStorage {

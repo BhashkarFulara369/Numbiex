@@ -55,7 +55,12 @@ fun main() = application {
     ) {
         var importedBytes by remember { mutableStateOf<ByteArray?>(null) }
         var importedCsvPresetBytes by remember { mutableStateOf<ByteArray?>(null) }
-        val initialPorts = remember { runCatching(::availableSerialPorts).getOrDefault(emptyList()) }
+        val initialPorts = remember {
+            runCatching(::availableSerialPorts).getOrElse {
+                controller.reportWarning("Could not list serial ports: ${it.message ?: "port enumeration failed"}")
+                emptyList()
+            }
+        }
         val notebookStorage = remember { DesktopExperimentNotebookStorage() }
         val publishSettingsStorage = remember { DesktopPublishSettingsStorage() }
         val audioPreferences = remember { java.util.prefs.Preferences.userRoot().node("org/numbiex/settings") }
@@ -69,7 +74,7 @@ fun main() = application {
             importedSessionBytes = importedBytes,
             experimentNotebookStorage = notebookStorage,
             publishSettingsStorage = publishSettingsStorage,
-            initialArcadeSoundMuted = audioPreferences.getBoolean("arcade_sound_muted", false),
+            initialArcadeSoundMuted = audioPreferences.getBoolean("arcade_sound_muted", true),
             onArcadeSoundMutedChange = { muted -> audioPreferences.putBoolean("arcade_sound_muted", muted) },
             onImportSession = {
                 val chooser = sessionChooser()
@@ -109,19 +114,32 @@ fun main() = application {
                 }
             },
             serialPortNames = initialPorts,
-            onRefreshSerialPorts = { runCatching(::availableSerialPorts).getOrDefault(emptyList()) },
+            onRefreshSerialPorts = {
+                runCatching(::availableSerialPorts).getOrElse {
+                    controller.reportWarning("Could not refresh serial ports: ${it.message ?: "port enumeration failed"}")
+                    emptyList()
+                }
+            },
             onConnectSerial = { portName, baudRate, preset, onUpdate ->
                 val previousSource = activeSource
                 sourceJob?.cancel()
                 val source = ArduinoSerialSource(portName, baudRate, preset)
                 activeSource = source
                 sourceJob = scope.launch {
-                    previousSource?.close()
+                    runCatching { previousSource?.close() }
                     try {
                         source.collect { update ->
                             withContext(Dispatchers.Main.immediate) { onUpdate(update) }
                         }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        withContext(Dispatchers.Main.immediate) {
+                            controller.accept(SourceUpdate.Connection(false, "Serial connection stopped after an error"))
+                            controller.reportWarning("Serial connection on $portName failed: ${failure.message ?: "port could not be read"}")
+                        }
                     } finally {
+                        runCatching { source.close() }
                         if (activeSource === source) activeSource = null
                     }
                 }

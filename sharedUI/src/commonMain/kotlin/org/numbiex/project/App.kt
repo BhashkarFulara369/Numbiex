@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -67,6 +68,8 @@ fun App(
     onConnectSerial: (portName: String, baudRate: Int, preset: NumericCsvPreset?, onUpdate: (SourceUpdate) -> Unit) -> Unit = { _, _, _, _ -> },
     onDisconnectSerial: () -> Unit = {},
     arcadeRoomController: ArcadeRoomController? = null,
+    arcadeJoinInvitation: String? = null,
+    onArcadeJoinInvitationConsumed: () -> Unit = {},
     initialArcadeSoundMuted: Boolean = false,
     onArcadeSoundMutedChange: (Boolean) -> Unit = {},
     androidSignalSensors: List<String> = emptyList(),
@@ -109,6 +112,8 @@ fun App(
                 onConnectSerial = onConnectSerial,
                 onDisconnectSerial = onDisconnectSerial,
                 arcadeRoomController = arcadeRoomController,
+                arcadeJoinInvitation = arcadeJoinInvitation,
+                onArcadeJoinInvitationConsumed = onArcadeJoinInvitationConsumed,
                 initialArcadeSoundMuted = initialArcadeSoundMuted,
                 onArcadeSoundMutedChange = onArcadeSoundMutedChange,
                 androidSignalSensors = androidSignalSensors,
@@ -155,7 +160,7 @@ internal fun SplashScreen(onFinished: () -> Unit) {
 
     BoxWithConstraints(
         Modifier.fillMaxSize()
-            .background(NumbiexColors.Paper)
+            .background(Color.Black)
             .focusRequester(focusRequester)
             .focusable()
             .onKeyEvent {
@@ -167,8 +172,8 @@ internal fun SplashScreen(onFinished: () -> Unit) {
             .clickable { skip() },
         contentAlignment = Alignment.Center,
     ) {
-        val logoWidth = minOf(maxWidth * .9f, maxHeight * 1.08f, 940.dp)
-        NumbiexLogo(Modifier.width(logoWidth), timeline.value, ink = Ink)
+        val logoWidth = minOf(maxWidth * .82f, maxHeight * .72f, 820.dp)
+        NumbiexLogo(Modifier.width(logoWidth), timeline.value, ink = LogoInk)
     }
 }
 

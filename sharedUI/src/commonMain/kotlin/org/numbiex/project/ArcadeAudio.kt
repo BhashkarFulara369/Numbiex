@@ -2,12 +2,87 @@ package org.numbiex.project
 
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import numbiex.sharedui.generated.resources.Res
+import org.jetbrains.compose.resources.InternalResourceApi
 
 enum class ArcadeCue { SWITCH, FAN_START, MIST, PACKET_SEND, PACKET_RECEIVE, ROUND_END }
 
-internal expect fun playPlatformPcm(bytes: ByteArray)
+internal fun ArcadeCue.assetFileName(): String = when (this) {
+    ArcadeCue.SWITCH -> "arcade_switch.wav"
+    ArcadeCue.FAN_START -> "arcade_fan_start.wav"
+    ArcadeCue.MIST -> "arcade_mist.wav"
+    ArcadeCue.PACKET_SEND -> "arcade_packet_send.wav"
+    ArcadeCue.PACKET_RECEIVE -> "arcade_packet_receive.wav"
+    ArcadeCue.ROUND_END -> "arcade_round_end.wav"
+}
 
-internal fun playPlatformArcadeCue(cue: ArcadeCue) = playPlatformPcm(cue.pcm())
+internal expect fun playPlatformPcm(bytes: ByteArray, sampleRate: Int = ArcadeSampleRate)
+
+private data class PcmCue(val samples: ByteArray, val sampleRate: Int)
+
+private val arcadeSoundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+private val arcadeSoundMutex = Mutex()
+private val arcadeSounds = mutableMapOf<ArcadeCue, PcmCue>()
+
+@OptIn(InternalResourceApi::class)
+internal fun playPlatformArcadeCue(cue: ArcadeCue) {
+    arcadeSoundScope.launch {
+        val sound = arcadeSoundMutex.withLock {
+            arcadeSounds[cue] ?: runCatching {
+                decodePcmWav(Res.readBytes("files/audio/${cue.assetFileName()}"))
+            }.getOrElse {
+                PcmCue(cue.pcm(), ArcadeSampleRate)
+            }.also { arcadeSounds[cue] = it }
+        }
+        playPlatformPcm(sound.samples, sound.sampleRate)
+    }
+}
+
+private fun decodePcmWav(wav: ByteArray): PcmCue {
+    require(wav.hasAscii(0, "RIFF") && wav.hasAscii(8, "WAVE")) { "Arcade sound must be a WAV file" }
+    var offset = 12
+    var format = 0
+    var channels = 0
+    var sampleRate = 0
+    var bitsPerSample = 0
+    var sampleData: ByteArray? = null
+
+    while (offset + 8 <= wav.size) {
+        val chunkSize = wav.readIntLe(offset + 4)
+        val chunkData = offset + 8
+        require(chunkSize >= 0 && chunkData + chunkSize <= wav.size) { "Invalid WAV chunk" }
+        when {
+            wav.hasAscii(offset, "fmt ") && chunkSize >= 16 -> {
+                format = wav.readShortLe(chunkData)
+                channels = wav.readShortLe(chunkData + 2)
+                sampleRate = wav.readIntLe(chunkData + 4)
+                bitsPerSample = wav.readShortLe(chunkData + 14)
+            }
+            wav.hasAscii(offset, "data") -> sampleData = wav.copyOfRange(chunkData, chunkData + chunkSize)
+        }
+        offset = chunkData + chunkSize + (chunkSize and 1)
+    }
+
+    require(format == 1 && channels == 1 && bitsPerSample == 16 && sampleRate > 0) {
+        "Arcade sounds must be mono 16-bit PCM WAV files"
+    }
+    return PcmCue(requireNotNull(sampleData) { "WAV has no sample data" }, sampleRate)
+}
+
+private fun ByteArray.hasAscii(offset: Int, value: String): Boolean =
+    value.indices.all { this[offset + it] == value[it].code.toByte() }
+
+private fun ByteArray.readShortLe(offset: Int): Int =
+    (this[offset].toInt() and 0xff) or ((this[offset + 1].toInt() and 0xff) shl 8)
+
+private fun ByteArray.readIntLe(offset: Int): Int =
+    readShortLe(offset) or (readShortLe(offset + 2) shl 16)
 
 internal const val ArcadeSampleRate = 22_050
 

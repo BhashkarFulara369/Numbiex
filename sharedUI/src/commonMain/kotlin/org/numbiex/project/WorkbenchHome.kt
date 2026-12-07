@@ -8,17 +8,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.numbiex.project.signal.WorkbenchState
@@ -76,12 +79,20 @@ internal fun HomeLanding(
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { cards() }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Experiments", color = Ink, fontWeight = FontWeight.Medium)
-                    Text("$experimentCount saved — compare runs and share evidence", color = Muted, fontSize = NumbiexTypography.Label)
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(14.dp)) {
+                if (maxWidth < 420.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Experiments", color = Ink, fontWeight = FontWeight.Medium)
+                        Text("$experimentCount saved — compare runs and share evidence", color = Muted, fontSize = NumbiexTypography.Label)
+                        OutlinedButton(onClick = onPreparedExperiment, modifier = Modifier.fillMaxWidth()) { Text("Open paired sample") }
+                    }
+                } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Experiments", color = Ink, fontWeight = FontWeight.Medium)
+                        Text("$experimentCount saved — compare runs and share evidence", color = Muted, fontSize = NumbiexTypography.Label)
+                    }
+                    OutlinedButton(onClick = onPreparedExperiment) { Text("Open paired sample") }
                 }
-                OutlinedButton(onClick = onPreparedExperiment) { Text("Open paired sample") }
             }
         }
         Text("Explore sample recordings", color = Muted, fontSize = NumbiexTypography.Label)
@@ -127,9 +138,14 @@ internal fun ExperimentLanding(count: Int, onOpenNotebook: () -> Unit, onCreateP
         Text("Experiments", color = Ink, fontSize = NumbiexTypography.Headline, fontWeight = FontWeight.Light)
         Text("Save two runs, compare them on one elapsed-time axis, replay either run, and manage read-only shares.", color = Muted)
         Text("$count saved experiment(s)", color = Ink)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onOpenNotebook) { Text("Open experiment notebook") }
-            OutlinedButton(onClick = onCreatePrepared) { Text("Try paired sample") }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 420.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onOpenNotebook, modifier = Modifier.fillMaxWidth()) { Text("Open experiment notebook") }
+                OutlinedButton(onClick = onCreatePrepared, modifier = Modifier.fillMaxWidth()) { Text("Try paired sample") }
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onOpenNotebook) { Text("Open experiment notebook") }
+                OutlinedButton(onClick = onCreatePrepared) { Text("Try paired sample") }
+            }
         }
     }
 }
@@ -144,16 +160,31 @@ internal fun SettingsLanding(
 ) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Default serial baud rate", color = Ink)
-        listOf(9_600, 19_200, 38_400, 57_600, 115_200, 230_400).chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { baud ->
-                    OutlinedButton(onClick = { onBaudRateChange(baud) }) { Row(verticalAlignment = Alignment.CenterVertically) { if (baud == selectedBaudRate) CheckIcon(); Text("$baud") } }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columnsPerRow = if (maxWidth < 420.dp) 2 else 3
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(9_600, 19_200, 38_400, 57_600, 115_200, 230_400)
+                    .chunked(columnsPerRow)
+                    .forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { baud ->
+                                OutlinedButton(onClick = { onBaudRateChange(baud) }, modifier = Modifier.weight(1f)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                        if (baud == selectedBaudRate) {
+                                            CheckIcon()
+                                            Spacer(Modifier.width(4.dp))
+                                        }
+                                        Text("$baud", maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        }
         Text("The Devices page uses this rate when opening a serial port. The decoder expects either NMBX1 with CRC or the currently applied tested CSV preset.", color = Muted)
         Text("Experiments stay local until you explicitly publish a share. Shared files are private in Storage and available through expiring viewer links.", color = Muted)
-        Divider(color = NumbiexColors.Border)
+        HorizontalDivider(color = NumbiexColors.Border)
         Text("Arcade sound", color = Ink, fontSize = NumbiexTypography.Label)
         Text("Short cues respond to switches, mist, packet delivery, and the end of a round.", color = Muted, fontSize = NumbiexTypography.Label)
         OutlinedButton(onClick = { onSoundMutedChange(!soundMuted) }) { Text(if (soundMuted) "Sound is muted" else "Mute Arcade sounds") }
@@ -199,8 +230,8 @@ internal fun LiveSignalPanel(
     var noise by remember(simulator) { mutableStateOf(0f) }
     Card(modifier, colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Live signals, no Arduino needed", color = Ink, fontSize = NumbiexTypography.TitleSmall)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Live signals, no Arduino needed", color = Ink, fontSize = NumbiexTypography.TitleSmall, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (isRunning) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 LiveStatusDot(active = true)
                 Text("Recording", color = NumbiexColors.Forest, fontSize = NumbiexTypography.Caption)
@@ -214,10 +245,20 @@ internal fun LiveSignalPanel(
                 if (showAndroidSensorStatus && sensorNames.isEmpty()) Text("No supported Android sensors", color = Muted, fontSize = NumbiexTypography.Label)
             }
             if (simulator != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = simulator::injectSpike) { Text("Inject spike") }
-                    OutlinedButton(onClick = { frozen = simulator.toggleFreezeProbe() }) { Text(if (frozen) "Unfreeze probe" else "Freeze probe") }
-                    OutlinedButton(onClick = { simulator.dropNextPackets(3) }) { Text("Drop 3 packets") }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth < 400.dp) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = simulator::injectSpike, modifier = Modifier.weight(1f)) { Text("Inject spike", maxLines = 1) }
+                            OutlinedButton(onClick = { frozen = simulator.toggleFreezeProbe() }, modifier = Modifier.weight(1f)) {
+                                Text(if (frozen) "Unfreeze" else "Freeze probe", maxLines = 1)
+                            }
+                        }
+                        OutlinedButton(onClick = { simulator.dropNextPackets(3) }, modifier = Modifier.fillMaxWidth()) { Text("Drop 3 packets") }
+                    } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = simulator::injectSpike) { Text("Inject spike") }
+                        OutlinedButton(onClick = { frozen = simulator.toggleFreezeProbe() }) { Text(if (frozen) "Unfreeze probe" else "Freeze probe") }
+                        OutlinedButton(onClick = { simulator.dropNextPackets(3) }) { Text("Drop 3 packets") }
+                    }
                 }
                 Text("Noise — ${noise.toString().take(3)}", color = Muted, fontSize = NumbiexTypography.Label)
                 Slider(value = noise, onValueChange = { noise = it; simulator.setNoise(it.toDouble()) }, valueRange = 0f..5f)

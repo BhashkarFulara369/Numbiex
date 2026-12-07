@@ -24,7 +24,11 @@ xcuserdata/
 artifacts/
 
 # Unused design/source files and duplicate wizard wrapper (not runtime inputs)
-assets/audio/
+assets/audio/*
+!assets/audio/arcade/
+!assets/audio/arcade/**
+assets/audio/arcade/*.wav
+!assets/audio/Kenney-Interface-Sounds-LICENSE.txt
 assets/font-source/
 desktopApp/gradle/
 sharedUI/src/commonMain/composeResources/drawable/numbiex_logo.png
@@ -34,6 +38,8 @@ node_modules/
 **/dist/
 
 # Local environment and credentials
+cloud/supabase/.temp/
+cloud/supabase/config.toml
 .env
 .env.*
 **/.env

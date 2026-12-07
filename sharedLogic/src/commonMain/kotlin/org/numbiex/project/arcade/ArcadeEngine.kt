@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 enum class ArcadeGame { GREENHOUSE_SHIFT, PACKET_POST }
 enum class ArcadeRole { OPERATOR, ENGINEER, SENDER, RECEIVER }
 enum class ArcadePhase { LOBBY, RUNNING, DEBRIEF, CLOSED }
-enum class ArcadeConnection { PRACTICE, LAN, BLUETOOTH }
+enum class ArcadeConnection { PRACTICE, LAN }
 
 sealed interface ArcadeAction {
     data class SetFan(val enabled: Boolean) : ArcadeAction
@@ -225,7 +225,6 @@ class ArcadeEngine private constructor(
             ArcadeAction.CheckProbe -> events += ArcadeTimelineEvent(current.tick, "probe_checked", "Primary probe stuck at 22°C; backup reads ${format(current.backupTemperature)}°C", current.backupTemperature, setOf(ArcadeRole.ENGINEER))
             ArcadeAction.RequestFreshReading -> events += ArcadeTimelineEvent(current.tick, "fresh_requested", "Receiver requested a fresh reading", audience = setOf(ArcadeRole.RECEIVER))
             is ArcadeAction.SendSignal -> events += ArcadeTimelineEvent(current.tick, "signal", action.text)
-            else -> Unit
         }
         current = next.copy(
             revision = current.revision + 1,
