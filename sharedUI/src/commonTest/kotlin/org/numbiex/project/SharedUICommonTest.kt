@@ -1,12 +1,11 @@
 package org.numbiex.project
 
+import org.numbiex.project.signal.DetectorAlert
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.numbiex.project.signal.DetectorAlert
 
 class SharedUICommonTest {
-
     @Test
     fun newSessionResetsReplayAndCanSelectItsFirstAlert() {
         val viewModel = WorkbenchViewModel()

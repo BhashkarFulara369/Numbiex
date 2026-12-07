@@ -7,14 +7,18 @@ data class PlotSample(
 )
 
 /** Fixed-capacity ring owned by one recorder/controller; append and oldest-item eviction are O(1). */
-class CircularSignalBuffer(private val capacity: Int) {
+class CircularSignalBuffer(
+    private val capacity: Int,
+) {
     private val sequences = LongArray(capacity)
     private val timestamps = LongArray(capacity)
     private val channels = arrayOfNulls<List<TelemetryChannelValue>>(capacity)
     private var nextWrite = 0
     private var count = 0
 
-    init { require(capacity > 0) }
+    init {
+        require(capacity > 0)
+    }
 
     val size get() = count
 
@@ -40,4 +44,3 @@ class CircularSignalBuffer(private val capacity: Int) {
         }
     }
 }
-

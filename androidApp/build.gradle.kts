@@ -12,7 +12,9 @@ val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").o
 val releaseSigningValues = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
 val hasReleaseSigning = releaseSigningValues.all { !it.isNullOrBlank() }
 if (releaseSigningValues.any { !it.isNullOrBlank() } && !hasReleaseSigning) {
-    throw GradleException("Android release signing needs ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD.")
+    throw GradleException(
+        "Android release signing needs ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD.",
+    )
 }
 
 kotlin {
@@ -35,17 +37,38 @@ dependencies {
 
 android {
     namespace = "org.numbiex.project"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk =
+        libs.versions.android.compileSdk
+            .get()
+            .toInt()
 
     defaultConfig {
         applicationId = "org.numbiex.project"
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
+        minSdk =
+            libs.versions.android.minSdk
+                .get()
+                .toInt()
+        targetSdk =
+            libs.versions.android.targetSdk
+                .get()
+                .toInt()
         versionCode = 1
         versionName = "1.0"
-        buildConfigField("String", "NUMBIEX_SUPABASE_URL", asJavaString(providers.environmentVariable("NUMBIEX_SUPABASE_URL").orElse("").get()))
-        buildConfigField("String", "NUMBIEX_SUPABASE_ANON_KEY", asJavaString(providers.environmentVariable("NUMBIEX_SUPABASE_ANON_KEY").orElse("").get()))
-        buildConfigField("String", "NUMBIEX_SHARE_VIEWER_URL", asJavaString(providers.environmentVariable("NUMBIEX_SHARE_VIEWER_URL").orElse("").get()))
+        buildConfigField(
+            "String",
+            "NUMBIEX_SUPABASE_URL",
+            asJavaString(providers.environmentVariable("NUMBIEX_SUPABASE_URL").orElse("").get()),
+        )
+        buildConfigField(
+            "String",
+            "NUMBIEX_SUPABASE_ANON_KEY",
+            asJavaString(providers.environmentVariable("NUMBIEX_SUPABASE_ANON_KEY").orElse("").get()),
+        )
+        buildConfigField(
+            "String",
+            "NUMBIEX_SHARE_VIEWER_URL",
+            asJavaString(providers.environmentVariable("NUMBIEX_SHARE_VIEWER_URL").orElse("").get()),
+        )
     }
     signingConfigs {
         if (hasReleaseSigning) {
@@ -70,7 +93,7 @@ android {
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }

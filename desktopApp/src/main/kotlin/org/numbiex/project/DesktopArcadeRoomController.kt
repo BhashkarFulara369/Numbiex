@@ -1,13 +1,12 @@
 package org.numbiex.project
 
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.ContentType
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO as ClientCIO
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
-import io.ktor.server.application.call
 import io.ktor.server.application.Application
+import io.ktor.server.application.call
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
@@ -21,29 +20,32 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.numbiex.project.arcade.ArcadeAction
 import org.numbiex.project.arcade.ArcadeCommandResult
 import org.numbiex.project.arcade.ArcadeEngine
 import org.numbiex.project.arcade.ArcadeGame
+import org.numbiex.project.arcade.ArcadeLanClient
 import org.numbiex.project.arcade.ArcadeMessageCodec
 import org.numbiex.project.arcade.ArcadeRole
 import org.numbiex.project.arcade.ArcadeRoomController
 import org.numbiex.project.arcade.ArcadeRoomSnapshotCodec
 import org.numbiex.project.arcade.ArcadeRoomState
-import org.numbiex.project.arcade.ArcadeLanClient
-import java.net.URI
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.net.URI
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.runBlocking
+import io.ktor.client.engine.cio.CIO as ClientCIO
 
-class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : ArcadeRoomController {
+class DesktopArcadeRoomController(
+    private val preferredPort: Int = PORT,
+) : ArcadeRoomController {
     private val mutableState = MutableStateFlow(ArcadeRoomState(null, null, status = "No nearby room"))
     override val state: StateFlow<ArcadeRoomState> = mutableState.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -67,9 +69,13 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
     private var hostRole: ArcadeRole? = null
     private var hostReady = false
     private var guestReady = false
+
     @Volatile private var lastGuestHeartbeat = 0L
 
-    override fun host(game: ArcadeGame, playerName: String) {
+    override fun host(
+        game: ArcadeGame,
+        playerName: String,
+    ) {
         close()
         val gameEngine = ArcadeEngine.host(game, SecureRandom().nextLong(), playerName.take(32))
         engine = gameEngine
@@ -87,7 +93,9 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
             routing {
                 get("/arcade") {
                     val invitation = inviteAddress
-                    if (call.request.queryParameters["token"] != roomToken || this@DesktopArcadeRoomController.engine == null || invitation == null) {
+                    if (call.request.queryParameters["token"] != roomToken || this@DesktopArcadeRoomController.engine == null ||
+                        invitation == null
+                    ) {
                         call.respondText("Room not found", status = HttpStatusCode.NotFound)
                     } else {
                         call.respondText(inviteLandingPage(invitation), ContentType.Text.Html)
@@ -97,19 +105,28 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
                     if (call.request.queryParameters["token"] != roomToken || this@DesktopArcadeRoomController.engine == null) {
                         call.respondText("Room not found", status = HttpStatusCode.NotFound)
                     } else {
-                        val requestedName = call.request.queryParameters["name"].orEmpty().take(32).ifBlank { "Player 2" }
-                        val joinError = synchronized(this@DesktopArcadeRoomController) {
-                            if (assignedGuestName != null && assignedGuestName != requestedName) "Room already has a guest"
-                            else {
-                            guestName = requestedName
-                            assignedGuestName = requestedName
-                            lastGuestHeartbeat = System.currentTimeMillis()
-                            updateState("Player joined · choose roles, then Ready")
-                                null
+                        val requestedName =
+                            call.request.queryParameters["name"]
+                                .orEmpty()
+                                .take(32)
+                                .ifBlank { "Player 2" }
+                        val joinError =
+                            synchronized(this@DesktopArcadeRoomController) {
+                                if (assignedGuestName != null && assignedGuestName != requestedName) {
+                                    "Room already has a guest"
+                                } else {
+                                    guestName = requestedName
+                                    assignedGuestName = requestedName
+                                    lastGuestHeartbeat = System.currentTimeMillis()
+                                    updateState("Player joined · choose roles, then Ready")
+                                    null
+                                }
                             }
+                        if (joinError == null) {
+                            call.respondText(guestRole!!.name)
+                        } else {
+                            call.respondText(joinError, status = HttpStatusCode.Conflict)
                         }
-                        if (joinError == null) call.respondText(guestRole!!.name)
-                        else call.respondText(joinError, status = HttpStatusCode.Conflict)
                     }
                 }
                 get("/arcade/state") {
@@ -137,15 +154,21 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
                             call.respondText("Arcade command is too large", status = HttpStatusCode.PayloadTooLarge)
                             return@post
                         }
-                        val wire = runCatching { ArcadeMessageCodec.decode(bytes) }.getOrElse {
-                            call.respondText("Invalid Arcade command", status = HttpStatusCode.BadRequest)
-                            return@post
-                        }
-                        val result = synchronized(this@DesktopArcadeRoomController) {
-                            if (!hostReady || !guestReady) ArcadeCommandResult.ROUND_ENDED
-                            else if (wire.roomToken != roomToken || wire.command.role != guestRole) ArcadeCommandResult.WRONG_ROLE
-                            else this@DesktopArcadeRoomController.engine?.accept(wire.command) ?: ArcadeCommandResult.ROUND_ENDED
-                        }
+                        val wire =
+                            runCatching { ArcadeMessageCodec.decode(bytes) }.getOrElse {
+                                call.respondText("Invalid Arcade command", status = HttpStatusCode.BadRequest)
+                                return@post
+                            }
+                        val result =
+                            synchronized(this@DesktopArcadeRoomController) {
+                                if (!hostReady || !guestReady) {
+                                    ArcadeCommandResult.ROUND_ENDED
+                                } else if (wire.roomToken != roomToken || wire.command.role != guestRole) {
+                                    ArcadeCommandResult.WRONG_ROLE
+                                } else {
+                                    this@DesktopArcadeRoomController.engine?.accept(wire.command) ?: ArcadeCommandResult.ROUND_ENDED
+                                }
+                            }
                         updateState("Guest command: ${result.name.lowercase()}")
                         call.respondText(result.name)
                     }
@@ -168,45 +191,60 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
         }
         try {
             server = startHostServer(module, preferredPort)
-            boundPort = server?.engine?.let { activeEngine -> runBlocking { activeEngine.resolvedConnectors() } }
-                ?.firstOrNull()?.port
+            boundPort = server
+                ?.engine
+                ?.let { activeEngine -> runBlocking { activeEngine.resolvedConnectors() } }
+                ?.firstOrNull()
+                ?.port
                 ?: error("The nearby server did not report its bound port")
         } catch (failure: Throwable) {
             server?.stop(0, 0)
             server = null
             engine = null
             roomToken = null
-            mutableState.value = ArcadeRoomState(null, null, status = "Could not start nearby host: ${failure.message ?: "port unavailable"}")
+            mutableState.value =
+                ArcadeRoomState(null, null, status = "Could not start nearby host: ${failure.message ?: "port unavailable"}")
             return
         }
-        val address = lanAddress() ?: run {
-            leave()
-            mutableState.value = ArcadeRoomState(null, null, status = "Could not find an active Wi-Fi or Ethernet IPv4 address")
-            return
-        }
-        val invite = "http://$address:${boundPort}/arcade?token=$token"
+        val address =
+            lanAddress() ?: run {
+                leave()
+                mutableState.value = ArcadeRoomState(null, null, status = "Could not find an active Wi-Fi or Ethernet IPv4 address")
+                return
+            }
+        val invite = "http://$address:$boundPort/arcade?token=$token"
         inviteAddress = invite
-        mutableState.value = ArcadeRoomState(gameEngine.snapshot, hostRole, invite, false, "Room open · waiting for one player", localIsHost = true)
-        hostHeartbeatJob = scope.launch {
-            while (engine != null && roomToken == token) {
-                delay(900)
-                if (mutableState.value.connected && System.currentTimeMillis() - lastGuestHeartbeat > 3_500) {
-                    mutableState.value = mutableState.value.copy(connected = false, status = "Player disconnected · round paused until they rejoin")
+        mutableState.value =
+            ArcadeRoomState(gameEngine.snapshot, hostRole, invite, false, "Room open · waiting for one player", localIsHost = true)
+        hostHeartbeatJob =
+            scope.launch {
+                while (engine != null && roomToken == token) {
+                    delay(900)
+                    if (mutableState.value.connected && System.currentTimeMillis() - lastGuestHeartbeat > 3_500) {
+                        mutableState.value =
+                            mutableState.value.copy(connected = false, status = "Player disconnected · round paused until they rejoin")
+                    }
                 }
             }
-        }
     }
 
-    override suspend fun join(invitation: String, playerName: String) {
+    override suspend fun join(
+        invitation: String,
+        playerName: String,
+    ) {
         leave()
         mutableState.value = mutableState.value.copy(status = "Connecting to nearby room…")
         try {
             val uri = URI(invitation.trim())
             require(uri.scheme == "http" && !uri.host.isNullOrBlank()) { "Paste the full http:// invitation address" }
-            val query = uri.rawQuery.orEmpty().split('&').mapNotNull { pair ->
-                val values = pair.split('=', limit = 2)
-                if (values.size == 2) values[0] to java.net.URLDecoder.decode(values[1], Charsets.UTF_8.name()) else null
-            }.toMap()
+            val query =
+                uri.rawQuery
+                    .orEmpty()
+                    .split('&')
+                    .mapNotNull { pair ->
+                        val values = pair.split('=', limit = 2)
+                        if (values.size == 2) values[0] to java.net.URLDecoder.decode(values[1], Charsets.UTF_8.name()) else null
+                    }.toMap()
             val inviteToken = query["token"] ?: error("Invitation token is missing")
             val base = "${uri.scheme}://${uri.host}:${if (uri.port < 0) 80 else uri.port}"
             val http = HttpClient(ClientCIO)
@@ -220,11 +258,16 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
             remoteBaseUrl = base
             remoteToken = inviteToken
             remoteName = cleanName
-            mutableState.value = ArcadeRoomState(
-                snapshot, role, invitation.trim(), connected = true,
-                status = "Connected over local Wi-Fi · ${role.name.lowercase()}",
-                hostReady = ready.first, guestReady = ready.second,
-            )
+            mutableState.value =
+                ArcadeRoomState(
+                    snapshot,
+                    role,
+                    invitation.trim(),
+                    connected = true,
+                    status = "Connected over local Wi-Fi · ${role.name.lowercase()}",
+                    hostReady = ready.first,
+                    guestReady = ready.second,
+                )
             startRemotePolling()
         } catch (failure: Throwable) {
             remoteHttp?.close()
@@ -243,8 +286,10 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
             val role = mutableState.value.localRole ?: return
             scope.launch {
                 runCatching { remoteClient?.ready(base, token, role) }
-                    .onSuccess { mutableState.value = mutableState.value.copy(guestReady = true, status = "You are ready · waiting for the host") }
-                    .onFailure { markRemoteDisconnected(it.message) }
+                    .onSuccess {
+                        mutableState.value =
+                            mutableState.value.copy(guestReady = true, status = "You are ready · waiting for the host")
+                    }.onFailure { markRemoteDisconnected(it.message) }
             }
             return
         }
@@ -259,9 +304,14 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
             val role = mutableState.value.localRole ?: return
             val base = remoteBaseUrl ?: return
             val token = remoteToken ?: return
-            val command = org.numbiex.project.arcade.ArcadeCommand(
-                "desktop-${ids.incrementAndGet()}", current.revision, role, action, current.tick,
-            )
+            val command =
+                org.numbiex.project.arcade.ArcadeCommand(
+                    "desktop-${ids.incrementAndGet()}",
+                    current.revision,
+                    role,
+                    action,
+                    current.tick,
+                )
             scope.launch {
                 runCatching { remoteClient?.submit(base, token, command) }
                     .onSuccess { refreshRemote() }
@@ -272,7 +322,11 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
         val current = engine ?: return
         val role = hostRole ?: return
         val snapshot = current.snapshot
-        if (!mutableState.value.connected || !hostReady || !guestReady || snapshot.phase != org.numbiex.project.arcade.ArcadePhase.RUNNING) return
+        if (!mutableState.value.connected || !hostReady || !guestReady ||
+            snapshot.phase != org.numbiex.project.arcade.ArcadePhase.RUNNING
+        ) {
+            return
+        }
         val result = current.accept(current.command("host-${ids.incrementAndGet()}", role, action))
         updateState("${role.name.lowercase().replaceFirstChar(Char::uppercase)} action · ${result.name.lowercase()}")
     }
@@ -331,38 +385,50 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
 
     override fun close() = leave()
 
-    private fun validGuest(token: String?) = token != null && token == roomToken && mutableState.value.connected && guestRole != null && engine != null
+    private fun validGuest(token: String?) =
+        token != null && token == roomToken && mutableState.value.connected && guestRole != null && engine != null
 
     private fun nameFor(role: ArcadeRole) = if (role == hostRole) hostName else guestName
 
-    private fun withPlayerNames(current: org.numbiex.project.arcade.ArcadeSnapshot) = when (current.game) {
-        ArcadeGame.GREENHOUSE_SHIFT -> current.copy(operatorName = nameFor(ArcadeRole.OPERATOR), engineerName = nameFor(ArcadeRole.ENGINEER))
-        ArcadeGame.PACKET_POST -> current.copy(operatorName = nameFor(ArcadeRole.SENDER), engineerName = nameFor(ArcadeRole.RECEIVER))
-    }
+    private fun withPlayerNames(current: org.numbiex.project.arcade.ArcadeSnapshot) =
+        when (current.game) {
+            ArcadeGame.GREENHOUSE_SHIFT -> {
+                current.copy(
+                    operatorName = nameFor(ArcadeRole.OPERATOR),
+                    engineerName = nameFor(ArcadeRole.ENGINEER),
+                )
+            }
+
+            ArcadeGame.PACKET_POST -> {
+                current.copy(operatorName = nameFor(ArcadeRole.SENDER), engineerName = nameFor(ArcadeRole.RECEIVER))
+            }
+        }
 
     private fun updateState(message: String) {
         val current = engine?.snapshot ?: return
         val connected = mutableState.value.connected || lastGuestHeartbeat > 0
         val hostRoleValue = hostRole
         val status = if (!connected) "Room open · waiting for one player" else message
-        mutableState.value = mutableState.value.copy(
-            snapshot = withPlayerNames(current),
-            connected = connected,
-            status = status,
-            localRole = hostRoleValue,
-            hostReady = hostReady,
-            guestReady = guestReady,
-        )
+        mutableState.value =
+            mutableState.value.copy(
+                snapshot = withPlayerNames(current),
+                connected = connected,
+                status = status,
+                localRole = hostRoleValue,
+                hostReady = hostReady,
+                guestReady = guestReady,
+            )
     }
 
     private fun startRemotePolling() {
         remotePollJob?.cancel()
-        remotePollJob = scope.launch {
-            while (remoteBaseUrl != null) {
-                delay(500)
-                refreshRemote()
+        remotePollJob =
+            scope.launch {
+                while (remoteBaseUrl != null) {
+                    delay(500)
+                    refreshRemote()
+                }
             }
-        }
     }
 
     private suspend fun refreshRemote() {
@@ -372,26 +438,36 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
             val snapshot = remoteClient!!.state(base, token).first
             snapshot to remoteClient!!.readyStatus(base, token)
         }.onSuccess { (snapshot, readiness) ->
-            mutableState.value = mutableState.value.copy(
-                snapshot = snapshot,
-                connected = true,
-                status = if (snapshot.phase == org.numbiex.project.arcade.ArcadePhase.DEBRIEF) "Round complete · both perspectives unlocked"
-                    else if (readiness.first && readiness.second) "Both players ready · host advances the round"
-                    else "Connected over local Wi-Fi · $remoteName",
-                hostReady = readiness.first,
-                guestReady = readiness.second,
-            )
+            mutableState.value =
+                mutableState.value.copy(
+                    snapshot = snapshot,
+                    connected = true,
+                    status =
+                        if (snapshot.phase == org.numbiex.project.arcade.ArcadePhase.DEBRIEF) {
+                            "Round complete · both perspectives unlocked"
+                        } else if (readiness.first && readiness.second) {
+                            "Both players ready · host advances the round"
+                        } else {
+                            "Connected over local Wi-Fi · $remoteName"
+                        },
+                    hostReady = readiness.first,
+                    guestReady = readiness.second,
+                )
         }.onFailure { markRemoteDisconnected(it.message) }
     }
 
     private fun markRemoteDisconnected(detail: String?) {
-        mutableState.value = mutableState.value.copy(
-            connected = false,
-            status = "Disconnected · round paused${detail?.takeIf(String::isNotBlank)?.let { " ($it)" }.orEmpty()}",
-        )
+        mutableState.value =
+            mutableState.value.copy(
+                connected = false,
+                status = "Disconnected · round paused${detail?.takeIf(String::isNotBlank)?.let { " ($it)" }.orEmpty()}",
+            )
     }
 
-    private fun startHostServer(module: Application.() -> Unit, port: Int): EmbeddedServer<*, *> {
+    private fun startHostServer(
+        module: Application.() -> Unit,
+        port: Int,
+    ): EmbeddedServer<*, *> {
         val preferred = embeddedServer(CIO, host = "0.0.0.0", port = port, module = module)
         return try {
             preferred.start(wait = false)
@@ -402,27 +478,43 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
         }
     }
 
-    private fun lanAddress(): String? = runCatching {
-        NetworkInterface.getNetworkInterfaces().toList()
-            .asSequence()
-            .filter { it.isUp && !it.isLoopback && !it.isVirtual }
-            .filterNot(::isVirtualAdapter)
-            .flatMap { network ->
-                val priority = interfacePriority(network)
-                network.inetAddresses.toList()
-                    .filterIsInstance<Inet4Address>()
-                    .filter(::isPrivateIpv4)
-                    .map { priority to it.hostAddress }
-            }
-            .sortedWith(compareBy<Pair<Int, String>> { it.first }.thenBy { it.second })
-            .firstOrNull()
-            ?.second
-    }.getOrNull()
+    private fun lanAddress(): String? =
+        runCatching {
+            NetworkInterface
+                .getNetworkInterfaces()
+                .toList()
+                .asSequence()
+                .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+                .filterNot(::isVirtualAdapter)
+                .flatMap { network ->
+                    val priority = interfacePriority(network)
+                    network.inetAddresses
+                        .toList()
+                        .filterIsInstance<Inet4Address>()
+                        .filter(::isPrivateIpv4)
+                        .map { priority to it.hostAddress }
+                }.sortedWith(compareBy<Pair<Int, String>> { it.first }.thenBy { it.second })
+                .firstOrNull()
+                ?.second
+        }.getOrNull()
 
     private fun isVirtualAdapter(network: NetworkInterface): Boolean {
         val label = "${network.name} ${network.displayName}".lowercase()
-        return listOf("virtual", "vethernet", "hyper-v", "wsl", "vpn", "vmware", "virtualbox", "tap-", "tun", "loopback", "docker", "bluetooth", "teredo")
-            .any { label.contains(it) }
+        return listOf(
+            "virtual",
+            "vethernet",
+            "hyper-v",
+            "wsl",
+            "vpn",
+            "vmware",
+            "virtualbox",
+            "tap-",
+            "tun",
+            "loopback",
+            "docker",
+            "bluetooth",
+            "teredo",
+        ).any { label.contains(it) }
     }
 
     private fun interfacePriority(network: NetworkInterface): Int {
@@ -442,11 +534,12 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
     }
 
     private fun inviteLandingPage(invitation: String): String {
-        val safeInvitation = invitation
-            .replace("&", "&amp;")
-            .replace("\"", "&quot;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
+        val safeInvitation =
+            invitation
+                .replace("&", "&amp;")
+                .replace("\"", "&quot;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
         return """
             <!doctype html>
             <html lang="en">
@@ -477,10 +570,13 @@ class DesktopArcadeRoomController(private val preferredPort: Int = PORT) : Arcad
               <p class="hint">Tap the address to select and copy it. Both devices must use the same Wi-Fi. If the app cannot connect, allow Numbiex through Windows Defender Firewall on Private networks.</p>
             </main></body>
             </html>
-        """.trimIndent()
+            """.trimIndent()
     }
 
-    private fun gameRole(game: ArcadeGame, first: Boolean) = when (game) {
+    private fun gameRole(
+        game: ArcadeGame,
+        first: Boolean,
+    ) = when (game) {
         ArcadeGame.GREENHOUSE_SHIFT -> if (first) ArcadeRole.OPERATOR else ArcadeRole.ENGINEER
         ArcadeGame.PACKET_POST -> if (first) ArcadeRole.SENDER else ArcadeRole.RECEIVER
     }

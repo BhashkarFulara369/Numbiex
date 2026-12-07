@@ -1,7 +1,9 @@
 package org.numbiex.project.signal
 
 /** Equality meets the threshold. A sustained run fires once, and rearms below threshold. */
-class ThresholdDetector(private val settings: DetectorSettings) {
+class ThresholdDetector(
+    private val settings: DetectorSettings,
+) {
     private var consecutiveSamples = 0
     private var alertActive = false
 
@@ -9,7 +11,10 @@ class ThresholdDetector(private val settings: DetectorSettings) {
         require(settings.requiredConsecutiveSamples > 0)
     }
 
-    fun accept(sample: SensorSample, sampleIndex: Int): DetectorAlert? {
+    fun accept(
+        sample: SensorSample,
+        sampleIndex: Int,
+    ): DetectorAlert? {
         if (!sample.isValid()) {
             reset()
             return null
@@ -55,7 +60,11 @@ fun deriveAlerts(session: SignalSession): List<DetectorAlert> {
                 detector.reset()
                 previousSequence = record.nextSequence - 1
             }
-            is DataLossMarker -> detector.reset()
+
+            is DataLossMarker -> {
+                detector.reset()
+            }
+
             is ReadingRecord -> {
                 val sample = record.sample
                 if (previousSequence?.let { sample.sampleSequence != it + 1L } == true) {
@@ -69,4 +78,3 @@ fun deriveAlerts(session: SignalSession): List<DetectorAlert> {
     }
     return alerts
 }
-

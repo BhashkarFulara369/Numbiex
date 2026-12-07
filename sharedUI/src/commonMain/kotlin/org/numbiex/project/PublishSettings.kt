@@ -10,11 +10,16 @@ data class PublishSettings(
 
 interface PublishSettingsStorage {
     fun load(): PublishSettings
+
     fun save(settings: PublishSettings)
 }
 
 class MemoryPublishSettingsStorage : PublishSettingsStorage {
     private var value = PublishSettings()
+
     override fun load() = value
-    override fun save(settings: PublishSettings) { value = settings }
+
+    override fun save(settings: PublishSettings) {
+        value = settings
+    }
 }

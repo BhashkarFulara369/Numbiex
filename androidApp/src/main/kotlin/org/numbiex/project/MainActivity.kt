@@ -4,12 +4,10 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import org.numbiex.project.signal.ExperimentNotebookStorage
 import java.io.File
 
@@ -42,44 +42,64 @@ class MainActivity : ComponentActivity() {
             var pendingExportBytes by remember { mutableStateOf<ByteArray?>(null) }
             var importedPresetBytes by remember { mutableStateOf<ByteArray?>(null) }
             var pendingPresetBytes by remember { mutableStateOf<ByteArray?>(null) }
-            val openSession = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                if (uri != null) {
-                    runCatching {
-                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: error("The selected recording could not be opened")
-                    }.onSuccess { importedBytes = it }
-                        .onFailure { workbenchHolder.controller.reportWarning("Could not open recording: ${it.message ?: "file access failed"}") }
+            val openSession =
+                rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri != null) {
+                        runCatching {
+                            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                ?: error("The selected recording could not be opened")
+                        }.onSuccess { importedBytes = it }
+                            .onFailure {
+                                workbenchHolder.controller.reportWarning(
+                                    "Could not open recording: ${it.message ?: "file access failed"}",
+                                )
+                            }
+                    }
                 }
-            }
-            val saveSession = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-                val bytes = pendingExportBytes
-                if (uri != null && bytes != null) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                            ?: error("Could not write the session file")
-                    }.onFailure { workbenchHolder.controller.reportWarning("Could not save recording: ${it.message ?: "file access failed"}") }
+            val saveSession =
+                rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+                    val bytes = pendingExportBytes
+                    if (uri != null && bytes != null) {
+                        runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                                ?: error("Could not write the session file")
+                        }.onFailure {
+                            workbenchHolder.controller.reportWarning(
+                                "Could not save recording: ${it.message ?: "file access failed"}",
+                            )
+                        }
+                    }
+                    pendingExportBytes = null
                 }
-                pendingExportBytes = null
-            }
-            val openPreset = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                if (uri != null) {
-                    runCatching {
-                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: error("The selected CSV preset could not be opened")
-                    }.onSuccess { importedPresetBytes = it }
-                        .onFailure { workbenchHolder.controller.reportWarning("Could not open CSV preset: ${it.message ?: "file access failed"}") }
+            val openPreset =
+                rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri != null) {
+                        runCatching {
+                            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                ?: error("The selected CSV preset could not be opened")
+                        }.onSuccess { importedPresetBytes = it }
+                            .onFailure {
+                                workbenchHolder.controller.reportWarning(
+                                    "Could not open CSV preset: ${it.message ?: "file access failed"}",
+                                )
+                            }
+                    }
                 }
-            }
-            val savePreset = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-                val bytes = pendingPresetBytes
-                if (uri != null && bytes != null) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                            ?: error("Could not write the preset file")
-                    }.onFailure { workbenchHolder.controller.reportWarning("Could not save CSV preset: ${it.message ?: "file access failed"}") }
+            val savePreset =
+                rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                    val bytes = pendingPresetBytes
+                    if (uri != null && bytes != null) {
+                        runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                                ?: error("Could not write the preset file")
+                        }.onFailure {
+                            workbenchHolder.controller.reportWarning(
+                                "Could not save CSV preset: ${it.message ?: "file access failed"}",
+                            )
+                        }
+                    }
+                    pendingPresetBytes = null
                 }
-                pendingPresetBytes = null
-            }
             App(
                 workbenchController = workbenchHolder.controller,
                 workbenchViewModel = workbenchHolder.uiModel,
@@ -118,14 +138,19 @@ class MainActivity : ComponentActivity() {
         arcadeJoinInvitation = invitationFrom(intent)
     }
 
-    private fun invitationFrom(intent: Intent?): String? = intent?.data
-        ?.takeIf { it.scheme == "numbiex" && it.host == "arcade" && it.path == "/join" }
-        ?.getQueryParameter("invite")
-        ?.takeIf(String::isNotBlank)
+    private fun invitationFrom(intent: Intent?): String? =
+        intent
+            ?.data
+            ?.takeIf { it.scheme == "numbiex" && it.host == "arcade" && it.path == "/join" }
+            ?.getQueryParameter("invite")
+            ?.takeIf(String::isNotBlank)
 }
 
-private class AndroidExperimentNotebookStorage(private val directory: File) : ExperimentNotebookStorage {
+private class AndroidExperimentNotebookStorage(
+    private val directory: File,
+) : ExperimentNotebookStorage {
     override fun loadIndex(): ByteArray? = File(directory, "experiments.nbnb").takeIf(File::isFile)?.readBytes()
+
     override fun saveIndex(bytes: ByteArray) {
         directory.mkdirs()
         val temp = File(directory, "experiments.nbnb.tmp")
@@ -134,8 +159,20 @@ private class AndroidExperimentNotebookStorage(private val directory: File) : Ex
         if (target.exists() && !target.delete()) error("Could not replace saved notebook")
         if (!temp.renameTo(target)) error("Could not save notebook index")
     }
-    override fun saveRecording(fileName: String, bytes: ByteArray) { requireSafeNotebookName(fileName); directory.mkdirs(); File(directory, fileName).writeBytes(bytes) }
-    override fun loadRecording(fileName: String): ByteArray? { requireSafeNotebookName(fileName); return File(directory, fileName).takeIf(File::isFile)?.readBytes() }
+
+    override fun saveRecording(
+        fileName: String,
+        bytes: ByteArray,
+    ) {
+        requireSafeNotebookName(fileName)
+        directory.mkdirs()
+        File(directory, fileName).writeBytes(bytes)
+    }
+
+    override fun loadRecording(fileName: String): ByteArray? {
+        requireSafeNotebookName(fileName)
+        return File(directory, fileName).takeIf(File::isFile)?.readBytes()
+    }
 }
 
 private fun requireSafeNotebookName(name: String) {
@@ -143,7 +180,9 @@ private fun requireSafeNotebookName(name: String) {
 }
 
 class WorkbenchHolder : ViewModel() {
-    val controller = org.numbiex.project.signal.WorkbenchController()
+    val controller =
+        org.numbiex.project.signal
+            .WorkbenchController()
     val uiModel = WorkbenchViewModel()
     val arcadeRooms = AndroidArcadeRoomController()
 

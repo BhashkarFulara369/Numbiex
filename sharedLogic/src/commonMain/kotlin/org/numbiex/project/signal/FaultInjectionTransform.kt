@@ -27,7 +27,10 @@ sealed interface FaultInjection {
 }
 
 object FaultInjectionTransform {
-    fun apply(session: SignalSession, faults: List<FaultInjection>): SignalSession {
+    fun apply(
+        session: SignalSession,
+        faults: List<FaultInjection>,
+    ): SignalSession {
         faults.forEach { fault ->
             require(fault.channelName.isNotBlank())
             require(fault.firstSampleIndex >= 0 && fault.lastSampleIndex >= fault.firstSampleIndex)
@@ -35,31 +38,42 @@ object FaultInjectionTransform {
         }
         var sampleIndex = 0
         val previousValues = mutableMapOf<String, TelemetryChannelValue>()
-        val transformed = session.records.map { record ->
-            if (record !is ReadingRecord) return@map record
-            var sample = record.sample
-            faults.filter { sampleIndex in it.firstSampleIndex..it.lastSampleIndex }.forEach { fault ->
-                val key = canonicalTelemetryChannel(fault.channelName).lowercase()
-                val current = sample.channelValue(fault.channelName)
-                when (fault) {
-                    is FaultInjection.Offset -> if (current != null) {
-                        sample = sample.withChannelValue(current.name, current.value + fault.amount, current.unit)
-                    }
-                    is FaultInjection.Freeze -> {
-                        val held = previousValues[key]
-                        if (held != null) sample = sample.withChannelValue(held.name, held.value, held.unit)
-                    }
-                    is FaultInjection.Dropout -> if (current != null) {
-                        sample = sample.copy(channels = sample.channels.filterNot {
-                            canonicalTelemetryChannel(it.name).equals(key, ignoreCase = true)
-                        })
+        val transformed =
+            session.records.map { record ->
+                if (record !is ReadingRecord) return@map record
+                var sample = record.sample
+                faults.filter { sampleIndex in it.firstSampleIndex..it.lastSampleIndex }.forEach { fault ->
+                    val key = canonicalTelemetryChannel(fault.channelName).lowercase()
+                    val current = sample.channelValue(fault.channelName)
+                    when (fault) {
+                        is FaultInjection.Offset -> {
+                            if (current != null) {
+                                sample = sample.withChannelValue(current.name, current.value + fault.amount, current.unit)
+                            }
+                        }
+
+                        is FaultInjection.Freeze -> {
+                            val held = previousValues[key]
+                            if (held != null) sample = sample.withChannelValue(held.name, held.value, held.unit)
+                        }
+
+                        is FaultInjection.Dropout -> {
+                            if (current != null) {
+                                sample =
+                                    sample.copy(
+                                        channels =
+                                            sample.channels.filterNot {
+                                                canonicalTelemetryChannel(it.name).equals(key, ignoreCase = true)
+                                            },
+                                    )
+                            }
+                        }
                     }
                 }
+                sample.channels.forEach { channel -> previousValues[canonicalTelemetryChannel(channel.name).lowercase()] = channel }
+                sampleIndex++
+                ReadingRecord(sample)
             }
-            sample.channels.forEach { channel -> previousValues[canonicalTelemetryChannel(channel.name).lowercase()] = channel }
-            sampleIndex++
-            ReadingRecord(sample)
-        }
         return session.copy(records = transformed)
     }
 }

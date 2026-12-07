@@ -1,8 +1,5 @@
 package org.numbiex.project
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import org.numbiex.project.signal.CsvChannelMapping
 import org.numbiex.project.signal.NumericCsvPreset
 import org.numbiex.project.signal.SerialFrameDecoder
@@ -10,16 +7,20 @@ import org.numbiex.project.signal.SourceUpdate
 import org.numbiex.project.signal.TelemetryChannelValue
 import org.numbiex.project.signal.channelValue
 import org.numbiex.project.signal.crc16Ccitt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 class ArduinoSerialSourceTest {
     @Test
     fun csvCaptureUsesMappedChannelsAndSequenceWithoutNmbxCrcParsing() {
-        val preset = NumericCsvPreset(
-            name = "Battery CSV",
-            sequenceColumn = 0,
-            deviceTimeMillisColumn = 1,
-            channels = listOf(CsvChannelMapping("Voltage", "V", 2)),
-        )
+        val preset =
+            NumericCsvPreset(
+                name = "Battery CSV",
+                sequenceColumn = 0,
+                deviceTimeMillisColumn = 1,
+                channels = listOf(CsvChannelMapping("Voltage", "V", 2)),
+            )
         val processor = ArduinoSerialFrameProcessor(preset, 5_000L, monotonicNanos = { 15_000L })
         val first = processor.feed("0,1000,4.12\n1,1500,4.08\n".encodeToByteArray())
         assertEquals(listOf("0,1000,4.12", "1,1500,4.08"), first.filterIsInstance<SourceUpdate.RawFrame>().map { it.line })

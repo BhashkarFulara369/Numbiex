@@ -1,21 +1,20 @@
 package org.numbiex.project
 
-import kotlin.js.js
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import org.numbiex.project.signal.DetectorSettings
 import org.numbiex.project.signal.ReadingRecord
 import org.numbiex.project.signal.SensorSample
-import org.numbiex.project.signal.SignalSession
 import org.numbiex.project.signal.SessionCodec
 import org.numbiex.project.signal.SessionIntegrity
+import org.numbiex.project.signal.SignalSession
 import org.numbiex.project.signal.TelemetryChannelValue
 import org.numbiex.project.signal.ThresholdComparison
 import org.numbiex.project.signal.ThresholdDetector
 import org.numbiex.project.signal.TimestampOrigin
+import kotlin.js.js
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class SharedLogicWebTest {
-
     @Test
     fun jsRuntimeRoundTripsAndDetectsNamedDoubleChannel() {
         val detectorSettings = DetectorSettings("Voltage", ThresholdComparison.GREATER_OR_EQUAL, 2.5, 1)

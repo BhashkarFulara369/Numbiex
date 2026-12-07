@@ -20,36 +20,62 @@ import kotlin.test.assertTrue
 
 class AndroidArcadeRoomControllerTest {
     @Test
-    fun controllerJoinsMockHostAndRetainsAssignedRoleAndInvite() = runBlocking {
-        val snapshot = ArcadeEngine.practice(ArcadeGame.GREENHOUSE_SHIFT, ArcadeRole.ENGINEER).snapshot
-        val stateBytes = ArcadeRoomSnapshotCodec.encode(snapshot, ArcadeRole.ENGINEER)
-        val seenPaths = mutableListOf<String>()
-        val http = HttpClient(MockEngine { request ->
-            seenPaths += request.url.encodedPath
-            when (request.url.encodedPath) {
-                "/arcade/join" -> respond("ENGINEER")
-                "/arcade/state" -> respond(
-                    stateBytes,
-                    HttpStatusCode.OK,
-                    headersOf(HttpHeaders.ContentType, ContentType.Application.OctetStream.toString()),
+    fun controllerJoinsMockHostAndRetainsAssignedRoleAndInvite() =
+        runBlocking {
+            val snapshot = ArcadeEngine.practice(ArcadeGame.GREENHOUSE_SHIFT, ArcadeRole.ENGINEER).snapshot
+            val stateBytes = ArcadeRoomSnapshotCodec.encode(snapshot, ArcadeRole.ENGINEER)
+            val seenPaths = mutableListOf<String>()
+            val http =
+                HttpClient(
+                    MockEngine { request ->
+                        seenPaths += request.url.encodedPath
+                        when (request.url.encodedPath) {
+                            "/arcade/join" -> {
+                                respond("ENGINEER")
+                            }
+
+                            "/arcade/state" -> {
+                                respond(
+                                    stateBytes,
+                                    HttpStatusCode.OK,
+                                    headersOf(HttpHeaders.ContentType, ContentType.Application.OctetStream.toString()),
+                                )
+                            }
+
+                            "/arcade/status" -> {
+                                respond("false,false")
+                            }
+
+                            "/arcade/ready" -> {
+                                respond("READY")
+                            }
+
+                            else -> {
+                                respond("not found", HttpStatusCode.NotFound)
+                            }
+                        }
+                    },
                 )
-                "/arcade/status" -> respond("false,false")
-                "/arcade/ready" -> respond("READY")
-                else -> respond("not found", HttpStatusCode.NotFound)
+            val controller = AndroidArcadeRoomController(http)
+            try {
+                controller.join("http://192.168.1.12:38579/arcade?token=abcdefghijklmnop", "Guest")
+                assertTrue(controller.state.value.connected)
+                assertEquals(ArcadeRole.ENGINEER, controller.state.value.localRole)
+                assertEquals(
+                    ArcadeGame.GREENHOUSE_SHIFT,
+                    controller.state.value.snapshot
+                        ?.game,
+                )
+                assertTrue(
+                    controller.state.value.invitation
+                        .orEmpty()
+                        .contains("token="),
+                )
+                controller.ready()
+                delay(50)
+                assertTrue("/arcade/ready" in seenPaths)
+            } finally {
+                controller.close()
             }
-        })
-        val controller = AndroidArcadeRoomController(http)
-        try {
-            controller.join("http://192.168.1.12:38579/arcade?token=abcdefghijklmnop", "Guest")
-            assertTrue(controller.state.value.connected)
-            assertEquals(ArcadeRole.ENGINEER, controller.state.value.localRole)
-            assertEquals(ArcadeGame.GREENHOUSE_SHIFT, controller.state.value.snapshot?.game)
-            assertTrue(controller.state.value.invitation.orEmpty().contains("token="))
-            controller.ready()
-            delay(50)
-            assertTrue("/arcade/ready" in seenPaths)
-        } finally {
-            controller.close()
         }
-    }
 }

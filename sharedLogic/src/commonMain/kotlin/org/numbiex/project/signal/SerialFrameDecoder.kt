@@ -13,9 +13,15 @@ class SerialFrameDecoder(
     private var droppingOversizedFrame = false
     private var expectedSequence: Long? = null
 
-    init { require(maximumFrameBytes >= 32) }
+    init {
+        require(maximumFrameBytes >= 32)
+    }
 
-    fun feed(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size - offset): List<SourceUpdate> {
+    fun feed(
+        bytes: ByteArray,
+        offset: Int = 0,
+        length: Int = bytes.size - offset,
+    ): List<SourceUpdate> {
         require(offset >= 0 && length >= 0 && offset + length <= bytes.size)
         val updates = mutableListOf<SourceUpdate>()
         for (index in offset until offset + length) {
@@ -49,8 +55,9 @@ class SerialFrameDecoder(
             return listOf(SourceUpdate.MalformedFrame("Missing CRC field"))
         }
         val payload = line.substring(0, separator)
-        val transmittedCrc = line.substring(separator + 1).toIntOrNull(16)
-            ?: return listOf(SourceUpdate.MalformedFrame("CRC is not hexadecimal"))
+        val transmittedCrc =
+            line.substring(separator + 1).toIntOrNull(16)
+                ?: return listOf(SourceUpdate.MalformedFrame("CRC is not hexadecimal"))
         if (transmittedCrc != crc16Ccitt(payload)) {
             return listOf(SourceUpdate.MalformedFrame("CRC mismatch"))
         }
@@ -72,9 +79,15 @@ class SerialFrameDecoder(
             }
             val result = mutableListOf<SourceUpdate>()
             if (expected != null && sequence > expected) {
-                result += SourceUpdate.Gap(
-                    SequenceGap(expected, (sequence - expected).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), sequence, uptimeMillis * 1_000_000L),
-                )
+                result +=
+                    SourceUpdate.Gap(
+                        SequenceGap(
+                            expected,
+                            (sequence - expected).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                            sequence,
+                            uptimeMillis * 1_000_000L,
+                        ),
+                    )
             }
             result += SourceUpdate.SensorFailure(sequence, uptimeMillis * 1_000_000L, "ERR")
             expectedSequence = sequence + 1L
@@ -94,21 +107,23 @@ class SerialFrameDecoder(
         }
         val result = mutableListOf<SourceUpdate>()
         if (expected != null && sequence > expected) {
-            result += SourceUpdate.Gap(
-                SequenceGap(
-                    firstMissingSequence = expected,
-                    missingSampleCount = (sequence - expected).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                    nextSequence = sequence,
-                    capturedAtNanos = uptimeMillis * 1_000_000L,
-                ),
-            )
+            result +=
+                SourceUpdate.Gap(
+                    SequenceGap(
+                        firstMissingSequence = expected,
+                        missingSampleCount = (sequence - expected).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                        nextSequence = sequence,
+                        capturedAtNanos = uptimeMillis * 1_000_000L,
+                    ),
+                )
         }
-        val sample = SensorSample(
-            sampleSequence = sequence,
-            capturedAtNanos = uptimeMillis * 1_000_000L,
-            temperatureCelsius = temperatureCelsius,
-            humidityPercent = humidityPercent,
-        )
+        val sample =
+            SensorSample(
+                sampleSequence = sequence,
+                capturedAtNanos = uptimeMillis * 1_000_000L,
+                temperatureCelsius = temperatureCelsius,
+                humidityPercent = humidityPercent,
+            )
         result += SourceUpdate.Reading(sample)
         expectedSequence = sequence + 1
         return result
@@ -116,27 +131,40 @@ class SerialFrameDecoder(
 }
 
 /** Bounded newline framing for non-NMBX protocols; deliberately performs no CRC or protocol parsing. */
-class SerialLineFramer(private val maximumLineBytes: Int = 512) {
+class SerialLineFramer(
+    private val maximumLineBytes: Int = 512,
+) {
     private val line = StringBuilder()
     private var dropping = false
 
-    init { require(maximumLineBytes >= 1) }
+    init {
+        require(maximumLineBytes >= 1)
+    }
 
-    fun feed(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size - offset): List<SourceUpdate> {
+    fun feed(
+        bytes: ByteArray,
+        offset: Int = 0,
+        length: Int = bytes.size - offset,
+    ): List<SourceUpdate> {
         require(offset >= 0 && length >= 0 && offset + length <= bytes.size)
         val result = mutableListOf<SourceUpdate>()
         for (index in offset until offset + length) {
             val value = bytes[index].toInt() and 0xff
             if (value == '\n'.code) {
-                if (dropping) result += SourceUpdate.MalformedFrame("Frame exceeded $maximumLineBytes bytes")
-                else if (line.isNotEmpty()) result += SourceUpdate.RawFrame(line.toString().trimEnd('\r'))
+                if (dropping) {
+                    result += SourceUpdate.MalformedFrame("Frame exceeded $maximumLineBytes bytes")
+                } else if (line.isNotEmpty()) {
+                    result += SourceUpdate.RawFrame(line.toString().trimEnd('\r'))
+                }
                 line.clear()
                 dropping = false
             } else if (!dropping) {
                 if (line.length >= maximumLineBytes) {
                     line.clear()
                     dropping = true
-                } else line.append(value.toChar())
+                } else {
+                    line.append(value.toChar())
+                }
             }
         }
         return result
@@ -151,4 +179,3 @@ fun crc16Ccitt(payload: String): Int {
     }
     return crc
 }
-

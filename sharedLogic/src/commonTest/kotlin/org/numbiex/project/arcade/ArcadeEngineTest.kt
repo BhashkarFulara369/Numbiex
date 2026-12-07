@@ -1,5 +1,10 @@
 package org.numbiex.project.arcade
 
+import org.numbiex.project.signal.DataLossMarker
+import org.numbiex.project.signal.ReadingRecord
+import org.numbiex.project.signal.SequenceGap
+import org.numbiex.project.signal.SessionCodec
+import org.numbiex.project.signal.channelValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,14 +27,16 @@ class ArcadeEngineTest {
 
     @Test
     fun packetPostScoreStaysBoundedAndExplainsDeliveryOutcome() {
-        val round = ArcadeEngine.practice(ArcadeGame.PACKET_POST, ArcadeRole.RECEIVER).snapshot.copy(
-            lostPacketTicks = setOf(5, 6),
-            timeline = listOf(
-                ArcadeTimelineEvent(1, "packet_received", "Reading arrived"),
-                ArcadeTimelineEvent(5, "packet_lost", "Reading lost"),
-                ArcadeTimelineEvent(6, "stale", "Last reading is old"),
-            ),
-        )
+        val round =
+            ArcadeEngine.practice(ArcadeGame.PACKET_POST, ArcadeRole.RECEIVER).snapshot.copy(
+                lostPacketTicks = setOf(5, 6),
+                timeline =
+                    listOf(
+                        ArcadeTimelineEvent(1, "packet_received", "Reading arrived"),
+                        ArcadeTimelineEvent(5, "packet_lost", "Reading lost"),
+                        ArcadeTimelineEvent(6, "stale", "Last reading is old"),
+                    ),
+            )
         val result = ArcadeRoundScoring.evaluate(round)
 
         assertTrue(result.score in 0..100)
@@ -85,17 +92,23 @@ class ArcadeEngineTest {
 
     @Test
     fun replayHistoryRetainsEachProbeReadingAndPacketLossTick() {
-        val greenhouse = ArcadeEngine.practice(ArcadeGame.GREENHOUSE_SHIFT, ArcadeRole.ENGINEER, seed = 9).apply {
-            repeat(8) { advanceTick() }
-        }.snapshot
+        val greenhouse =
+            ArcadeEngine
+                .practice(ArcadeGame.GREENHOUSE_SHIFT, ArcadeRole.ENGINEER, seed = 9)
+                .apply {
+                    repeat(8) { advanceTick() }
+                }.snapshot
         val greenhouseHistory = ArcadeEngine.history(greenhouse)
         assertEquals(8, greenhouseHistory.size)
         assertEquals(22.0, greenhouseHistory[2].primaryTemperature)
         assertTrue(greenhouseHistory[2].backupTemperature > greenhouseHistory[2].primaryTemperature)
 
-        val packet = ArcadeEngine.practice(ArcadeGame.PACKET_POST, ArcadeRole.SENDER, seed = 9).apply {
-            repeat(8) { advanceTick() }
-        }.snapshot
+        val packet =
+            ArcadeEngine
+                .practice(ArcadeGame.PACKET_POST, ArcadeRole.SENDER, seed = 9)
+                .apply {
+                    repeat(8) { advanceTick() }
+                }.snapshot
         val packetHistory = ArcadeEngine.history(packet)
         assertTrue(packetHistory.any { moment -> moment.timeline.any { it.tick == moment.tick && it.kind == "packet_lost" } })
         assertEquals(packet.greenhouseTemperature, packetHistory.last().greenhouseTemperature)
@@ -114,8 +127,34 @@ class ArcadeEngineTest {
         val request = engine.command("fresh-1", ArcadeRole.RECEIVER, ArcadeAction.RequestFreshReading)
         assertEquals(ArcadeCommandResult.ACCEPTED, engine.accept(request))
         engine.advanceTick()
-        assertEquals(31.0, engine.roleView(ArcadeRole.RECEIVER).lastReceivedTemperature?.toInt()?.toDouble())
+        assertEquals(
+            31.0,
+            engine
+                .roleView(ArcadeRole.RECEIVER)
+                .lastReceivedTemperature
+                ?.toInt()
+                ?.toDouble(),
+        )
         assertFalse(engine.roleView(ArcadeRole.RECEIVER).stale == true)
+    }
+
+    @Test
+    fun exportedArcadeTelemetryPreservesProbeReadingsAndPacketGaps() {
+        val greenhouse = ArcadeEngine.practice(ArcadeGame.GREENHOUSE_SHIFT, ArcadeRole.ENGINEER, seed = 9)
+        val packet = ArcadeEngine.practice(ArcadeGame.PACKET_POST, ArcadeRole.RECEIVER)
+        repeat(8) {
+            greenhouse.advanceTick()
+            packet.advanceTick()
+        }
+
+        val greenhouseSession = SessionCodec.decode(SessionCodec.encode(greenhouse.snapshot.toTelemetrySession())).session
+        val frozenReading = greenhouseSession.records.filterIsInstance<ReadingRecord>()[2].sample
+        assertEquals(22.0, frozenReading.channelValue("Primary Probe")?.value)
+        assertTrue(assertNotNull(frozenReading.channelValue("Backup Probe")).value > 22.0)
+
+        val packetSession = SessionCodec.decode(SessionCodec.encode(packet.snapshot.toTelemetrySession())).session
+        assertEquals(listOf(5L, 6L), packetSession.records.filterIsInstance<SequenceGap>().map { it.firstMissingSequence })
+        assertEquals(2, packetSession.records.filterIsInstance<DataLossMarker>().size)
     }
 
     @Test
@@ -130,7 +169,10 @@ class ArcadeEngineTest {
 
         engine.accept(command)
         repeat(5) { engine.advanceTick() }
-        val packageBytes = ArcadeReplayCodec.encode(ArcadeReplay(ArcadeGame.GREENHOUSE_SHIFT, 31, ArcadeRole.ENGINEER, engine.snapshot.acceptedCommands))
+        val packageBytes =
+            ArcadeReplayCodec.encode(
+                ArcadeReplay(ArcadeGame.GREENHOUSE_SHIFT, 31, ArcadeRole.ENGINEER, engine.snapshot.acceptedCommands),
+            )
         val restored = ArcadeReplayCodec.decode(packageBytes).run()
         assertEquals(engine.snapshot.timeline, restored.timeline)
         assertEquals(engine.snapshot.greenhouseTemperature, restored.greenhouseTemperature)

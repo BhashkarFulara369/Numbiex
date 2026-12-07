@@ -31,31 +31,40 @@ class WorkbenchViewModel {
 
     fun showSampleRecording() {
         selectFirstAlertOnNextSession = true
-        mutableState.value = mutableState.value.copy(
-            activePage = "Library",
-            librarySection = "Recordings",
-            isPlaying = false,
-        )
+        mutableState.value =
+            mutableState.value.copy(
+                activePage = "Library",
+                librarySection = "Recordings",
+                isPlaying = false,
+            )
     }
 
-    fun onSessionChanged(revision: Long, firstAlert: DetectorAlert?) {
+    fun onSessionChanged(
+        revision: Long,
+        firstAlert: DetectorAlert?,
+    ) {
         if (mutableState.value.sessionRevision == revision) return
         val alert = if (selectFirstAlertOnNextSession) firstAlert else null
         selectFirstAlertOnNextSession = false
-        mutableState.value = mutableState.value.copy(
-            sessionRevision = revision,
-            currentSampleIndex = alert?.sampleIndex ?: 0,
-            selectedSampleSequence = alert?.sampleSequence,
-            isPlaying = false,
-        )
+        mutableState.value =
+            mutableState.value.copy(
+                sessionRevision = revision,
+                currentSampleIndex = alert?.sampleIndex ?: 0,
+                selectedSampleSequence = alert?.sampleSequence,
+                isPlaying = false,
+            )
     }
 
-    fun seekTo(index: Int, sequence: Long?) {
-        mutableState.value = mutableState.value.copy(
-            currentSampleIndex = index.coerceAtLeast(0),
-            selectedSampleSequence = sequence,
-            isPlaying = false,
-        )
+    fun seekTo(
+        index: Int,
+        sequence: Long?,
+    ) {
+        mutableState.value =
+            mutableState.value.copy(
+                currentSampleIndex = index.coerceAtLeast(0),
+                selectedSampleSequence = sequence,
+                isPlaying = false,
+            )
     }
 
     fun togglePlayback(lastIndex: Int) {

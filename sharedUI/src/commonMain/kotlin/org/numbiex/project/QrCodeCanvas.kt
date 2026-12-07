@@ -14,18 +14,23 @@ import androidx.compose.ui.unit.dp
 
 /** Version 5-L byte QR, enough for the short private-LAN Arcade invite. */
 @Composable
-internal fun QrCodeCanvas(value: String, modifier: Modifier = Modifier) {
+internal fun QrCodeCanvas(
+    value: String,
+    modifier: Modifier = Modifier,
+) {
     val matrix = qrVersion5Low(value)
     Canvas(modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(Color.White)) {
         val quietZone = 4
         val moduleSize = size.width / (matrix.size + quietZone * 2)
         matrix.forEachIndexed { y, row ->
             row.forEachIndexed { x, dark ->
-                if (dark) drawRect(
-                    Color.Black,
-                    Offset((x + quietZone) * moduleSize, (y + quietZone) * moduleSize),
-                    Size(moduleSize + .2f, moduleSize + .2f),
-                )
+                if (dark) {
+                    drawRect(
+                        Color.Black,
+                        Offset((x + quietZone) * moduleSize, (y + quietZone) * moduleSize),
+                        Size(moduleSize + .2f, moduleSize + .2f),
+                    )
+                }
             }
         }
     }
@@ -35,7 +40,13 @@ private fun qrVersion5Low(value: String): Array<BooleanArray> {
     val bytes = value.encodeToByteArray()
     require(bytes.size <= 106) { "Arcade invite is too long for this QR size" }
     val bits = ArrayList<Int>(864)
-    fun append(number: Int, count: Int) { for (shift in count - 1 downTo 0) bits += (number ushr shift) and 1 }
+
+    fun append(
+        number: Int,
+        count: Int,
+    ) {
+        for (shift in count - 1 downTo 0) bits += (number ushr shift) and 1
+    }
     append(0b0100, 4)
     append(bytes.size, 8)
     bytes.forEach { append(it.toInt() and 0xff, 8) }
@@ -51,15 +62,29 @@ private fun qrVersion5Low(value: String): Array<BooleanArray> {
     val size = 37
     val matrix = Array(size) { BooleanArray(size) }
     val function = Array(size) { BooleanArray(size) }
-    fun setFunction(x: Int, y: Int, dark: Boolean) {
-        if (x in 0 until size && y in 0 until size) { matrix[y][x] = dark; function[y][x] = true }
+
+    fun setFunction(
+        x: Int,
+        y: Int,
+        dark: Boolean,
+    ) {
+        if (x in 0 until size && y in 0 until size) {
+            matrix[y][x] = dark
+            function[y][x] = true
+        }
     }
-    fun finder(centerX: Int, centerY: Int) {
-        for (dy in -4..4) for (dx in -4..4) {
-            val x = centerX + dx
-            val y = centerY + dy
-            val distance = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy))
-            setFunction(x, y, distance != 2 && distance <= 3)
+
+    fun finder(
+        centerX: Int,
+        centerY: Int,
+    ) {
+        for (dy in -4..4) {
+            for (dx in -4..4) {
+                val x = centerX + dx
+                val y = centerY + dy
+                val distance = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy))
+                setFunction(x, y, distance != 2 && distance <= 3)
+            }
         }
     }
     finder(3, 3)
@@ -69,12 +94,16 @@ private fun qrVersion5Low(value: String): Array<BooleanArray> {
         setFunction(6, index, index % 2 == 0)
         setFunction(index, 6, index % 2 == 0)
     }
-    for (dy in -2..2) for (dx in -2..2) {
-        val distance = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy))
-        setFunction(30 + dx, 30 + dy, distance != 1)
+    for (dy in -2..2) {
+        for (dx in -2..2) {
+            val distance = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy))
+            setFunction(30 + dx, 30 + dy, distance != 1)
+        }
     }
     for (i in 0..5) setFunction(8, i, false)
-    setFunction(8, 7, false); setFunction(8, 8, false); setFunction(7, 8, false)
+    setFunction(8, 7, false)
+    setFunction(8, 8, false)
+    setFunction(7, 8, false)
     for (i in 9..14) setFunction(14 - i, 8, false)
     for (i in 0..7) setFunction(size - 1 - i, 8, false)
     for (i in 8..14) setFunction(8, size - 15 + i, false)
@@ -90,9 +119,12 @@ private fun qrVersion5Low(value: String): Array<BooleanArray> {
             for (offset in 0..1) {
                 val x = right - offset
                 if (!function[y][x]) {
-                    val bit = if (bitIndex < allCodewords.size * 8) {
-                        (allCodewords[bitIndex ushr 3] ushr (7 - (bitIndex and 7))) and 1
-                    } else 0
+                    val bit =
+                        if (bitIndex < allCodewords.size * 8) {
+                            (allCodewords[bitIndex ushr 3] ushr (7 - (bitIndex and 7))) and 1
+                        } else {
+                            0
+                        }
                     matrix[y][x] = (bit == 1) xor ((x + y) % 2 == 0)
                     bitIndex++
                 }
@@ -123,8 +155,14 @@ private fun formatBits(mask: Int): Int {
     return ((data shl 10) or remainder) xor 0x5412
 }
 
-private fun reedSolomon(data: List<Int>, degree: Int): List<Int> {
-    fun multiply(a: Int, b: Int): Int {
+private fun reedSolomon(
+    data: List<Int>,
+    degree: Int,
+): List<Int> {
+    fun multiply(
+        a: Int,
+        b: Int,
+    ): Int {
         var x = a
         var y = b
         var result = 0
@@ -139,13 +177,14 @@ private fun reedSolomon(data: List<Int>, degree: Int): List<Int> {
     var generator = listOf(1)
     var root = 1
     repeat(degree) {
-        generator = buildList(generator.size + 1) {
-            repeat(generator.size + 1) { add(0) }
-            generator.forEachIndexed { index, coefficient ->
-                this[index] = this[index] xor coefficient
-                this[index + 1] = this[index + 1] xor multiply(coefficient, root)
+        generator =
+            buildList(generator.size + 1) {
+                repeat(generator.size + 1) { add(0) }
+                generator.forEachIndexed { index, coefficient ->
+                    this[index] = this[index] xor coefficient
+                    this[index + 1] = this[index + 1] xor multiply(coefficient, root)
+                }
             }
-        }
         root = multiply(root, 2)
     }
     val remainder = IntArray(degree)

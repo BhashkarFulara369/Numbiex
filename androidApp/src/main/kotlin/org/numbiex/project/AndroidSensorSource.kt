@@ -15,7 +15,10 @@ import org.numbiex.project.signal.SourceUpdate
 import org.numbiex.project.signal.TelemetryChannelValue
 
 /** Streams a built-in, permission-free Android sensor into the shared recording pipeline. */
-class AndroidSensorSource(private val context: Context, private val sensor: Sensor) : SignalSource {
+class AndroidSensorSource(
+    private val context: Context,
+    private val sensor: Sensor,
+) : SignalSource {
     override val displayName: String = "Android · ${sensor.name}"
     private var activeManager: SensorManager? = null
     private var activeListener: SensorEventListener? = null
@@ -25,13 +28,18 @@ class AndroidSensorSource(private val context: Context, private val sensor: Sens
         var sequence = 0L
         emit(SourceUpdate.Connection(true, "Reading ${sensor.name}"))
         callbackFlow {
-            val listener = object : SensorEventListener {
-                override fun onSensorChanged(event: SensorEvent) {
-                    val values = event.values.copyOf()
-                    trySend(values to event.timestamp)
+            val listener =
+                object : SensorEventListener {
+                    override fun onSensorChanged(event: SensorEvent) {
+                        val values = event.values.copyOf()
+                        trySend(values to event.timestamp)
+                    }
+
+                    override fun onAccuracyChanged(
+                        sensor: Sensor?,
+                        accuracy: Int,
+                    ) = Unit
                 }
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-            }
             activeManager = manager
             activeListener = listener
             if (!manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)) {
@@ -43,20 +51,34 @@ class AndroidSensorSource(private val context: Context, private val sensor: Sens
                 activeListener = null
             }
         }.collect { (values, _) ->
-            val (channel, value, unit) = when (sensor.type) {
-                Sensor.TYPE_LIGHT -> Triple("Ambient light", values.firstOrNull()?.toDouble() ?: 0.0, "lx")
-                Sensor.TYPE_PRESSURE -> Triple("Air pressure", values.firstOrNull()?.toDouble() ?: 0.0, "hPa")
-                Sensor.TYPE_ACCELEROMETER -> {
-                    val magnitude = kotlin.math.sqrt(values.take(3).sumOf { it.toDouble() * it })
-                    Triple("Acceleration magnitude", magnitude, "m/s²")
+            val (channel, value, unit) =
+                when (sensor.type) {
+                    Sensor.TYPE_LIGHT -> {
+                        Triple("Ambient light", values.firstOrNull()?.toDouble() ?: 0.0, "lx")
+                    }
+
+                    Sensor.TYPE_PRESSURE -> {
+                        Triple("Air pressure", values.firstOrNull()?.toDouble() ?: 0.0, "hPa")
+                    }
+
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        val magnitude = kotlin.math.sqrt(values.take(3).sumOf { it.toDouble() * it })
+                        Triple("Acceleration magnitude", magnitude, "m/s²")
+                    }
+
+                    else -> {
+                        Triple(sensor.name, values.firstOrNull()?.toDouble() ?: 0.0, "")
+                    }
                 }
-                else -> Triple(sensor.name, values.firstOrNull()?.toDouble() ?: 0.0, "")
-            }
-            emit(SourceUpdate.Reading(SensorSample(
-                sampleSequence = sequence++,
-                capturedAtNanos = SystemClock.elapsedRealtimeNanos(),
-                channels = listOf(TelemetryChannelValue(channel, value, unit)),
-            )))
+            emit(
+                SourceUpdate.Reading(
+                    SensorSample(
+                        sampleSequence = sequence++,
+                        capturedAtNanos = SystemClock.elapsedRealtimeNanos(),
+                        channels = listOf(TelemetryChannelValue(channel, value, unit)),
+                    ),
+                ),
+            )
         }
         emit(SourceUpdate.Connection(false, "${sensor.name} stopped"))
     }

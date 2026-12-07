@@ -1,5 +1,5 @@
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.api.tasks.Exec
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
     alias(libs.plugins.kotlinJvm)
@@ -26,10 +26,10 @@ compose.desktop {
     application {
         mainClass = "org.numbiex.project.MainKt"
 
-            buildTypes.release.proguard {
-                configurationFiles.from(project.file("proguard-rules.pro"))
-                optimize.set(false)
-            }
+        buildTypes.release.proguard {
+            configurationFiles.from(project.file("proguard-rules.pro"))
+            optimize.set(false)
+        }
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
@@ -53,9 +53,21 @@ tasks.register<Exec>("packageMsix") {
     description = "Packages the Windows desktop app as an unsigned Microsoft Store MSIX."
     dependsOn("createDistributable")
     workingDir = rootProject.projectDir
-    environment("NUMBIEX_DESKTOP_DISTRIBUTION", layout.buildDirectory.dir("compose/binaries/main/app/org.numbiex.project").get().asFile.absolutePath)
-    environment("NUMBIEX_MSIX_OUTPUT", layout.buildDirectory.file("compose/binaries/msix/Numbiex_${desktopPackageVersion}.0_x64.msix").get().asFile.absolutePath)
-    environment("NUMBIEX_MSIX_VERSION", "${desktopPackageVersion}.0")
+    environment(
+        "NUMBIEX_DESKTOP_DISTRIBUTION",
+        layout.buildDirectory
+            .dir("compose/binaries/main/app/org.numbiex.project")
+            .get()
+            .asFile.absolutePath,
+    )
+    environment(
+        "NUMBIEX_MSIX_OUTPUT",
+        layout.buildDirectory
+            .file("compose/binaries/msix/Numbiex_$desktopPackageVersion.0_x64.msix")
+            .get()
+            .asFile.absolutePath,
+    )
+    environment("NUMBIEX_MSIX_VERSION", "$desktopPackageVersion.0")
     commandLine(
         "powershell.exe",
         "-NoProfile",

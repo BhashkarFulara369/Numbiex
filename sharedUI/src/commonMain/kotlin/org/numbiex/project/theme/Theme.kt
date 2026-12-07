@@ -1,5 +1,6 @@
 package org.numbiex.project.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
@@ -10,7 +11,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
 
 object NumbiexColors {
     val Paper = Color(0xFFF6F4EE)
@@ -53,12 +53,32 @@ object NumbiexTypography {
     val Display = 34.sp
     val Tabular = TextStyle(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum")
 
-    val material = Typography(
-        headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-.3).sp),
-        titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp),
-        bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 21.sp),
-        labelMedium = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
-    )
+    val material =
+        Typography(
+            headlineMedium =
+                TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 28.sp,
+                    lineHeight = 34.sp,
+                    letterSpacing = (-.3).sp,
+                ),
+            titleMedium =
+                TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                ),
+            bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 21.sp),
+            labelMedium =
+                TextStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+        )
 }
 
 object NumbiexShapes {
@@ -70,21 +90,22 @@ object NumbiexShapes {
 @Composable
 fun NumbiexTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = NumbiexColors.Teal,
-            onPrimary = NumbiexColors.White,
-            secondary = NumbiexColors.Blue,
-            onSecondary = NumbiexColors.White,
-            tertiary = NumbiexColors.Alert,
-            background = NumbiexColors.Paper,
-            onBackground = NumbiexColors.Ink,
-            surface = NumbiexColors.Surface,
-            onSurface = NumbiexColors.Ink,
-            surfaceVariant = NumbiexColors.Well,
-            onSurfaceVariant = NumbiexColors.Muted,
-            outline = NumbiexColors.Border,
-            error = NumbiexColors.Fault,
-        ),
+        colorScheme =
+            lightColorScheme(
+                primary = NumbiexColors.Teal,
+                onPrimary = NumbiexColors.White,
+                secondary = NumbiexColors.Blue,
+                onSecondary = NumbiexColors.White,
+                tertiary = NumbiexColors.Alert,
+                background = NumbiexColors.Paper,
+                onBackground = NumbiexColors.Ink,
+                surface = NumbiexColors.Surface,
+                onSurface = NumbiexColors.Ink,
+                surfaceVariant = NumbiexColors.Well,
+                onSurfaceVariant = NumbiexColors.Muted,
+                outline = NumbiexColors.Border,
+                error = NumbiexColors.Fault,
+            ),
         typography = NumbiexTypography.material,
         content = content,
     )

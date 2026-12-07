@@ -2,8 +2,8 @@ package org.numbiex.project.signal
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -11,17 +11,25 @@ import kotlin.test.assertTrue
 class SignalEngineTest {
     @Test
     fun numericCsvAutoDetectionFindsDelimiterSequenceAndNamedChannels() {
-        val detected = NumericCsvAutoDetector.detect(listOf(
-            "seq;time_ms;Voltage;Moisture",
-            "0;1000;4.12;37.5",
-            "1;1500;4.08;38.0",
-            "2;2000;3.96;39.25",
-        ))!!
+        val detected =
+            NumericCsvAutoDetector.detect(
+                listOf(
+                    "seq;time_ms;Voltage;Moisture",
+                    "0;1000;4.12;37.5",
+                    "1;1500;4.08;38.0",
+                    "2;2000;3.96;39.25",
+                ),
+            )!!
         assertEquals(';', detected.preset.delimiter)
         assertEquals(0, detected.preset.sequenceColumn)
         assertEquals(1, detected.preset.deviceTimeMillisColumn)
         assertEquals(listOf("Voltage", "Moisture"), detected.preset.channels.map { it.name })
-        assertEquals(listOf(4.12, 4.08, 3.96), NumericCsvPresetEngine.evaluate(detected.preset, detected.exampleLines).decodedRows.map { it.channels.first().value })
+        assertEquals(
+            listOf(4.12, 4.08, 3.96),
+            NumericCsvPresetEngine.evaluate(detected.preset, detected.exampleLines).decodedRows.map {
+                it.channels.first().value
+            },
+        )
     }
 
     @Test
@@ -38,27 +46,35 @@ class SignalEngineTest {
         val emptyExplicitChannels = SensorSample(0, 0, 22, 45, emptyList())
         assertEquals(null, emptyExplicitChannels.channelValue("Temperature"))
         assertFalse(emptyExplicitChannels.isValid())
-        fun sample(sequence: Long, voltage: Double, moisture: Double) = SensorSample(
+
+        fun sample(
+            sequence: Long,
+            voltage: Double,
+            moisture: Double,
+        ) = SensorSample(
             sampleSequence = sequence,
             capturedAtNanos = sequence * 250_000_000L,
             temperatureCelsius = 0,
             humidityPercent = 0,
-            channels = listOf(
-                TelemetryChannelValue("Voltage", voltage, "V"),
-                TelemetryChannelValue("Soil moisture", moisture, "%"),
-            ),
+            channels =
+                listOf(
+                    TelemetryChannelValue("Voltage", voltage, "V"),
+                    TelemetryChannelValue("Soil moisture", moisture, "%"),
+                ),
         )
-        val session = SignalSession(
-            sourceLabel = "Named channels",
-            timestampOrigin = TimestampOrigin.RECORDING_START,
-            sampleIntervalMillis = 250,
-            detectorSettings = DetectorSettings(channelName = "Voltage", threshold = 3.0, requiredConsecutiveSamples = 1),
-            records = listOf(
-                ReadingRecord(sample(0, 2.8, 30.25)),
-                ReadingRecord(sample(1, 3.1, 31.5)),
-                ReadingRecord(sample(2, 3.4, 33.75)),
-            ),
-        )
+        val session =
+            SignalSession(
+                sourceLabel = "Named channels",
+                timestampOrigin = TimestampOrigin.RECORDING_START,
+                sampleIntervalMillis = 250,
+                detectorSettings = DetectorSettings(channelName = "Voltage", threshold = 3.0, requiredConsecutiveSamples = 1),
+                records =
+                    listOf(
+                        ReadingRecord(sample(0, 2.8, 30.25)),
+                        ReadingRecord(sample(1, 3.1, 31.5)),
+                        ReadingRecord(sample(2, 3.4, 33.75)),
+                    ),
+            )
 
         val alerts = deriveAlerts(session)
         assertEquals(listOf(1), alerts.map { it.sampleIndex })
@@ -76,7 +92,11 @@ class SignalEngineTest {
     fun legacyV1AndV2ReadingsGainTemperatureAndHumidityChannels() {
         listOf(1, 2).forEach { version ->
             val decoded = SessionCodec.decode(legacyReadingSession(version, 27, 63))
-            val sample = decoded.session.records.filterIsInstance<ReadingRecord>().single().sample
+            val sample =
+                decoded.session.records
+                    .filterIsInstance<ReadingRecord>()
+                    .single()
+                    .sample
             assertEquals(SessionIntegrity.VERIFIED, decoded.integrity)
             assertEquals(TelemetryChannelValue("Temperature", 27.0, "°C"), sample.channelValue("Temperature"))
             assertEquals(TelemetryChannelValue("Humidity", 63.0, "%"), sample.channelValue("Humidity"))
@@ -85,15 +105,36 @@ class SignalEngineTest {
 
     @Test
     fun floatThresholdsSupportBothOperatorsOnArbitraryChannels() {
-        val values = listOf(3.82, 3.5, 3.42, 3.4).mapIndexed { index, voltage ->
-            ReadingRecord(SensorSample(index.toLong(), index * 1_000_000_000L, channels = listOf(TelemetryChannelValue("Battery voltage", voltage, "V"))))
-        }
+        val values =
+            listOf(3.82, 3.5, 3.42, 3.4).mapIndexed { index, voltage ->
+                ReadingRecord(
+                    SensorSample(
+                        index.toLong(),
+                        index * 1_000_000_000L,
+                        channels = listOf(TelemetryChannelValue("Battery voltage", voltage, "V")),
+                    ),
+                )
+            }
         val session = SignalSession("LiPo", TimestampOrigin.RECORDING_START, 1_000, DetectorSettings(), values)
-        val lower = deriveAlerts(session.copy(detectorSettings = DetectorSettings("Battery voltage", ThresholdComparison.LESS_OR_EQUAL, 3.5, 2)))
-        val upperValues = listOf(3.59, 3.6, 3.7, 3.8).mapIndexed { index, voltage ->
-            ReadingRecord(SensorSample(index.toLong(), index * 1_000_000_000L, channels = listOf(TelemetryChannelValue("Battery voltage", voltage, "V"))))
-        }
-        val upper = deriveAlerts(session.copy(records = upperValues, detectorSettings = DetectorSettings("Battery voltage", ThresholdComparison.GREATER_OR_EQUAL, 3.6, 2)))
+        val lower =
+            deriveAlerts(session.copy(detectorSettings = DetectorSettings("Battery voltage", ThresholdComparison.LESS_OR_EQUAL, 3.5, 2)))
+        val upperValues =
+            listOf(3.59, 3.6, 3.7, 3.8).mapIndexed { index, voltage ->
+                ReadingRecord(
+                    SensorSample(
+                        index.toLong(),
+                        index * 1_000_000_000L,
+                        channels = listOf(TelemetryChannelValue("Battery voltage", voltage, "V")),
+                    ),
+                )
+            }
+        val upper =
+            deriveAlerts(
+                session.copy(
+                    records = upperValues,
+                    detectorSettings = DetectorSettings("Battery voltage", ThresholdComparison.GREATER_OR_EQUAL, 3.6, 2),
+                ),
+            )
         assertEquals(listOf(2), lower.map { it.sampleIndex })
         assertEquals(listOf(2), upper.map { it.sampleIndex })
         assertEquals(3.42, lower.single().value)
@@ -103,16 +144,20 @@ class SignalEngineTest {
     @Test
     fun builtInFixturesAndFaultInjectionRemainChannelAgnostic() {
         val fixtures = GeneratedFixture.builtInSessions
-        assertEquals(listOf("Generated DHT11 fixture", "LiPo battery voltage sag", "Hydroponic pump cycle"), fixtures.map { it.sourceLabel })
+        assertEquals(
+            listOf("Generated DHT11 fixture", "LiPo battery voltage sag", "Hydroponic pump cycle"),
+            fixtures.map { it.sourceLabel },
+        )
         assertEquals(listOf(15), deriveAlerts(fixtures[0]).map { it.sampleIndex })
         assertEquals(listOf(10), deriveAlerts(fixtures[1]).map { it.sampleIndex })
         assertEquals(listOf("Soil moisture", "Pump current", "Reservoir level"), availableTelemetryChannels(fixtures[2]).map { it.name })
         assertEquals(listOf(1, 7, 13), deriveAlerts(fixtures[2]).map { it.sampleIndex })
 
-        val dropout = FaultInjectionTransform.apply(
-            fixtures[2],
-            listOf(FaultInjection.Dropout("Pump current", 1, 3)),
-        )
+        val dropout =
+            FaultInjectionTransform.apply(
+                fixtures[2],
+                listOf(FaultInjection.Dropout("Pump current", 1, 3)),
+            )
         assertEquals(null, (dropout.records.filterIsInstance<ReadingRecord>()[2]).sample.channelValue("Pump current"))
     }
 
@@ -123,7 +168,11 @@ class SignalEngineTest {
         val recovered = SessionCodec.decode(encoded.copyOf(encoded.size - 22))
         assertEquals(SessionIntegrity.RECOVERED, recovered.integrity)
         assertFalse(recovered.session.complete)
-        assertTrue(recovered.session.records.filterIsInstance<ReadingRecord>().size < 18)
+        assertTrue(
+            recovered.session.records
+                .filterIsInstance<ReadingRecord>()
+                .size < 18,
+        )
         val reexported = SessionCodec.encode(recovered.session)
         assertEquals(SessionIntegrity.RECOVERED, SessionCodec.decode(reexported).integrity)
     }
@@ -131,38 +180,50 @@ class SignalEngineTest {
     @Test
     fun namedChannelThresholdResetsOnGapAndMissingReading() {
         val settings = DetectorSettings(channelName = "Voltage", threshold = 2.0, requiredConsecutiveSamples = 2)
-        val session = SignalSession(
-            "Gapped voltage", TimestampOrigin.RECORDING_START, 100, settings,
-            listOf(
-                ReadingRecord(SensorSample(0, 0, 0, 0, listOf(TelemetryChannelValue("Voltage", 2.5, "V")))),
-                SequenceGap(1, 1, 2, 10),
-                ReadingRecord(SensorSample(2, 20, 0, 0, listOf(TelemetryChannelValue("Voltage", 2.6, "V")))),
-                ReadingRecord(SensorSample(3, 30, 0, 0, emptyList())),
-                ReadingRecord(SensorSample(4, 40, 0, 0, listOf(TelemetryChannelValue("Voltage", 2.7, "V")))),
-                ReadingRecord(SensorSample(5, 50, 0, 0, listOf(TelemetryChannelValue("Voltage", 2.8, "V")))),
-            ),
-        )
+        val session =
+            SignalSession(
+                "Gapped voltage",
+                TimestampOrigin.RECORDING_START,
+                100,
+                settings,
+                listOf(
+                    ReadingRecord(SensorSample(0, 0, 0, 0, listOf(TelemetryChannelValue("Voltage", 2.5, "V")))),
+                    SequenceGap(1, 1, 2, 10),
+                    ReadingRecord(SensorSample(2, 20, 0, 0, listOf(TelemetryChannelValue("Voltage", 2.6, "V")))),
+                    ReadingRecord(SensorSample(3, 30, 0, 0, emptyList())),
+                    ReadingRecord(SensorSample(4, 40, 0, 0, listOf(TelemetryChannelValue("Voltage", 2.7, "V")))),
+                    ReadingRecord(SensorSample(5, 50, 0, 0, listOf(TelemetryChannelValue("Voltage", 2.8, "V")))),
+                ),
+            )
 
         assertEquals(listOf(4), deriveAlerts(session).map { it.sampleIndex })
     }
 
     @Test
     fun numericCsvPresetMapsColumnsAndRoundTripsPortableFixture() {
-        val preset = NumericCsvPreset(
-            name = "CH340 temperature and humidity",
-            sequenceColumn = 0,
-            deviceTimeMillisColumn = 1,
-            channels = listOf(
-                CsvChannelMapping("Temperature", "°C", 2),
-                CsvChannelMapping("Humidity", "%", 3),
-            ),
-        )
+        val preset =
+            NumericCsvPreset(
+                name = "CH340 temperature and humidity",
+                sequenceColumn = 0,
+                deviceTimeMillisColumn = 1,
+                channels =
+                    listOf(
+                        CsvChannelMapping("Temperature", "°C", 2),
+                        CsvChannelMapping("Humidity", "%", 3),
+                    ),
+            )
         val lines = listOf("0,2999,22.3,43.0", "1,6023,22.3,44.0", "2,9046,22.3,44.0")
         val evaluation = NumericCsvPresetEngine.evaluate(preset, lines)
         assertTrue(evaluation.passed)
         assertEquals(0L, evaluation.decodedRows.first().sequence)
         assertEquals(2999L, evaluation.decodedRows.first().deviceTimeMillis)
-        assertEquals(listOf(22.3, 43.0), evaluation.decodedRows.first().channels.map { it.value })
+        assertEquals(
+            listOf(22.3, 43.0),
+            evaluation.decodedRows
+                .first()
+                .channels
+                .map { it.value },
+        )
 
         val encoded = CsvPresetPackageCodec.encode(CsvPresetPackageCodec.create(preset, lines))
         val imported = CsvPresetPackageCodec.decode(encoded)
@@ -184,12 +245,13 @@ class SignalEngineTest {
 
     @Test
     fun csvStreamDecoderRetainsDeviceTimeAndMarksSequenceGapsAndErrors() {
-        val preset = NumericCsvPreset(
-            "Legacy board CSV",
-            sequenceColumn = 0,
-            deviceTimeMillisColumn = 1,
-            channels = listOf(CsvChannelMapping("Temperature", "°C", 2), CsvChannelMapping("Humidity", "%", 3)),
-        )
+        val preset =
+            NumericCsvPreset(
+                "Legacy board CSV",
+                sequenceColumn = 0,
+                deviceTimeMillisColumn = 1,
+                channels = listOf(CsvChannelMapping("Temperature", "°C", 2), CsvChannelMapping("Humidity", "%", 3)),
+            )
         val decoder = NumericCsvStreamDecoder(preset)
         val first = decoder.decodeLine("0,2999,22.3,43.0", 9_000_000_000L)
         val sample = assertIs<SourceUpdate.Reading>(first.single()).sample
@@ -203,11 +265,12 @@ class SignalEngineTest {
 
     @Test
     fun customCsvChannelDoesNotInventTemperatureOrHumidityReadings() {
-        val preset = NumericCsvPreset(
-            name = "Soil probe",
-            sequenceColumn = 0,
-            channels = listOf(CsvChannelMapping("Soil moisture", "%", 1)),
-        )
+        val preset =
+            NumericCsvPreset(
+                name = "Soil probe",
+                sequenceColumn = 0,
+                channels = listOf(CsvChannelMapping("Soil moisture", "%", 1)),
+            )
         val update = NumericCsvStreamDecoder(preset).decodeLine("0,37.25", 5_000_000L).single()
         val sample = assertIs<SourceUpdate.Reading>(update).sample
         val session = SignalSession("Soil probe", TimestampOrigin.RECORDING_START, 1, DetectorSettings(), listOf(ReadingRecord(sample)))
@@ -220,20 +283,25 @@ class SignalEngineTest {
 
     @Test
     fun customChannelsUseNewNmbiex3WhileOldNmbiexFilesRemainReadable() {
-        val custom = SignalSession(
-            sourceLabel = "Custom CSV",
-            timestampOrigin = TimestampOrigin.DEVICE_UPTIME,
-            sampleIntervalMillis = 1_000,
-            detectorSettings = DetectorSettings(),
-            records = listOf(
-                ReadingRecord(
-                    SensorSample(
-                        0, 1_000_000_000, 0, 0,
-                        listOf(TelemetryChannelValue("Voltage", 3.3, "V"), TelemetryChannelValue("Current", 0.12, "A")),
+        val custom =
+            SignalSession(
+                sourceLabel = "Custom CSV",
+                timestampOrigin = TimestampOrigin.DEVICE_UPTIME,
+                sampleIntervalMillis = 1_000,
+                detectorSettings = DetectorSettings(),
+                records =
+                    listOf(
+                        ReadingRecord(
+                            SensorSample(
+                                0,
+                                1_000_000_000,
+                                0,
+                                0,
+                                listOf(TelemetryChannelValue("Voltage", 3.3, "V"), TelemetryChannelValue("Current", 0.12, "A")),
+                            ),
+                        ),
                     ),
-                ),
-            ),
-        )
+            )
         val bytes = SessionCodec.encode(custom)
         assertEquals("NUMBIEX3", bytes.copyOfRange(0, 8).decodeToString())
         assertEquals(custom, SessionCodec.decode(bytes).session)
@@ -280,7 +348,10 @@ class SignalEngineTest {
         val decoder = SerialFrameDecoder()
         val errPayload = "NMBX1,2,4000,ERR"
         val failureFrame = "$errPayload*${crc16Ccitt(errPayload).toString(16).uppercase().padStart(4, '0')}\n"
-        val updates = decoder.feed((frame(0, 0, 31, 45) + frame(1, 2_000, 32, 45) + failureFrame + frame(3, 6_000, 33, 45)).encodeToByteArray())
+        val updates =
+            decoder.feed(
+                (frame(0, 0, 31, 45) + frame(1, 2_000, 32, 45) + failureFrame + frame(3, 6_000, 33, 45)).encodeToByteArray(),
+            )
         assertIs<SourceUpdate.Reading>(updates[0])
         assertIs<SourceUpdate.Reading>(updates[1])
         val failure = assertIs<SourceUpdate.SensorFailure>(updates[2])
@@ -297,7 +368,10 @@ class SignalEngineTest {
         assertTrue(deriveAlerts(session).isEmpty())
         val imported = SessionCodec.decode(SessionCodec.encode(session)).session
         assertEquals(session.records, imported.records)
-        assertTrue(controller.state.value.warnings.any { it.contains("Sensor reading failed") })
+        assertTrue(
+            controller.state.value.warnings
+                .any { it.contains("Sensor reading failed") },
+        )
 
         val rawErr = assertIs<SourceUpdate.MalformedFrame>(SerialFrameDecoder().feed("ERR\n".encodeToByteArray()).single())
         assertTrue(rawErr.reason.contains("Sensor failure"))
@@ -344,13 +418,19 @@ class SignalEngineTest {
         assertEquals(listOf(15L), alerts.map { it.sampleSequence })
         assertEquals(33, alerts.single().temperatureCelsius)
 
-        val twoBeforeGap = fixture.copy(records = fixture.records.map { record ->
-            if (record is ReadingRecord && record.sample.sampleSequence == 14L) {
-                record.copy(sample = record.sample.withChannelValue("Temperature", 31.0, "°C"))
-            } else if (record is ReadingRecord && record.sample.sampleSequence == 15L) {
-                record.copy(sample = record.sample.withChannelValue("Temperature", 27.0, "°C"))
-            } else record
-        })
+        val twoBeforeGap =
+            fixture.copy(
+                records =
+                    fixture.records.map { record ->
+                        if (record is ReadingRecord && record.sample.sampleSequence == 14L) {
+                            record.copy(sample = record.sample.withChannelValue("Temperature", 31.0, "°C"))
+                        } else if (record is ReadingRecord && record.sample.sampleSequence == 15L) {
+                            record.copy(sample = record.sample.withChannelValue("Temperature", 27.0, "°C"))
+                        } else {
+                            record
+                        }
+                    },
+            )
         assertTrue(deriveAlerts(twoBeforeGap).isEmpty())
 
         val detector = ThresholdDetector(GeneratedFixture.settings)
@@ -402,16 +482,17 @@ class SignalEngineTest {
         assertFailsWith<SessionFormatException> { SessionCodec.decode(byteArrayOf(0, 1, 2, 3)) }
 
         val fixture = GeneratedFixture.createSession()
-        val unknownTag = SessionCodec.encode(fixture).copyOf().apply {
-            val historyStart = 8 + 2 + 4 * 4 + 2 + fixture.sourceLabel.encodeToByteArray().size
-            val historyCount = ((this[historyStart].toInt() and 0xff) shl 8) or (this[historyStart + 1].toInt() and 0xff)
-            var firstRecordTag = historyStart + 2
-            repeat(historyCount) {
-                val historyLength = ((this[firstRecordTag].toInt() and 0xff) shl 8) or (this[firstRecordTag + 1].toInt() and 0xff)
-                firstRecordTag += 2 + historyLength
+        val unknownTag =
+            SessionCodec.encode(fixture).copyOf().apply {
+                val historyStart = 8 + 2 + 4 * 4 + 2 + fixture.sourceLabel.encodeToByteArray().size
+                val historyCount = ((this[historyStart].toInt() and 0xff) shl 8) or (this[historyStart + 1].toInt() and 0xff)
+                var firstRecordTag = historyStart + 2
+                repeat(historyCount) {
+                    val historyLength = ((this[firstRecordTag].toInt() and 0xff) shl 8) or (this[firstRecordTag + 1].toInt() and 0xff)
+                    firstRecordTag += 2 + historyLength
+                }
+                this[firstRecordTag] = 127
             }
-            this[firstRecordTag] = 127
-        }
         assertEquals(SessionIntegrity.CORRUPTED, SessionCodec.decode(unknownTag).integrity)
     }
 
@@ -421,7 +502,12 @@ class SignalEngineTest {
         val result = SessionCodec.decode(encoded.copyOf(encoded.size - 9))
         assertEquals(SessionIntegrity.RECOVERED, result.integrity)
         assertFalse(result.session.complete)
-        assertEquals(24, result.session.records.filterIsInstance<ReadingRecord>().size)
+        assertEquals(
+            24,
+            result.session.records
+                .filterIsInstance<ReadingRecord>()
+                .size,
+        )
     }
 
     @Test
@@ -471,13 +557,14 @@ class SignalEngineTest {
         val imported = SessionCodec.decode(SessionCodec.encode(fixture)).session
         assertEquals(compareFixture(fixture), compareFixture(imported))
 
-        val sameRule = PipelineComparisonEngine.compare(
-            fixture,
-            "A",
-            PipelinePresets.permissive,
-            "B",
-            PipelinePresets.permissive,
-        )
+        val sameRule =
+            PipelineComparisonEngine.compare(
+                fixture,
+                "A",
+                PipelinePresets.permissive,
+                "B",
+                PipelinePresets.permissive,
+            )
         assertTrue(sameRule.sampleResults.all { it.firedByBothOnThisSample })
         assertEquals(listOf(18L), fixture.records.filterIsInstance<SequenceGap>().map { it.nextSequence })
         val afterGap = sameRule.sampleResults.first { it.sampleIndex == 16 }
@@ -487,7 +574,14 @@ class SignalEngineTest {
     @Test
     fun comparisonAcceptsArbitraryThresholdsAndRejectsInvalidSettings() {
         val fixture = GeneratedFixture.createSession()
-        val unrestricted = PipelineComparisonEngine.compare(fixture, "A", DetectorSettings(threshold = 86.25, requiredConsecutiveSamples = 1), "B", PipelinePresets.sustained)
+        val unrestricted =
+            PipelineComparisonEngine.compare(
+                fixture,
+                "A",
+                DetectorSettings(threshold = 86.25, requiredConsecutiveSamples = 1),
+                "B",
+                PipelinePresets.sustained,
+            )
         assertTrue(unrestricted.first.alerts.isEmpty())
         assertFailsWith<IllegalArgumentException> {
             PipelineComparisonEngine.compare(fixture, "A", DetectorSettings(threshold = Double.NaN), "B", PipelinePresets.sustained)
@@ -500,41 +594,62 @@ class SignalEngineTest {
         val detector = ThresholdDetector(DetectorSettings(30, 3))
         assertEquals(null, detector.accept(sample(0, 30), 0))
         assertEquals(null, detector.accept(sample(1, 31), 1))
-        assertEquals(null, detector.accept(sample(2, 40).copy(channels = listOf(
-            TelemetryChannelValue("Temperature", 40.0, "°C"),
-            TelemetryChannelValue("Humidity", Double.NaN, "%"),
-        )), 2))
+        assertEquals(
+            null,
+            detector.accept(
+                sample(2, 40).copy(
+                    channels =
+                        listOf(
+                            TelemetryChannelValue("Temperature", 40.0, "°C"),
+                            TelemetryChannelValue("Humidity", Double.NaN, "%"),
+                        ),
+                ),
+                2,
+            ),
+        )
         assertEquals(null, detector.accept(sample(3, 30), 3))
         assertEquals(null, detector.accept(sample(4, 31), 4))
         assertEquals(5, detector.accept(sample(5, 32), 5)?.sampleIndex)
 
-        val afterGap = GeneratedFixture.createSession().copy(
-            detectorSettings = DetectorSettings(30, 3),
-            records = listOf(
-                ReadingRecord(sample(0, 30)),
-                ReadingRecord(sample(1, 31)),
-                SequenceGap(2, 2, 4, 8_000_000_000L),
-                ReadingRecord(sample(4, 32)),
-                ReadingRecord(sample(5, 33)),
-                ReadingRecord(sample(6, 34)),
-            ),
-        )
+        val afterGap =
+            GeneratedFixture.createSession().copy(
+                detectorSettings = DetectorSettings(30, 3),
+                records =
+                    listOf(
+                        ReadingRecord(sample(0, 30)),
+                        ReadingRecord(sample(1, 31)),
+                        SequenceGap(2, 2, 4, 8_000_000_000L),
+                        ReadingRecord(sample(4, 32)),
+                        ReadingRecord(sample(5, 33)),
+                        ReadingRecord(sample(6, 34)),
+                    ),
+            )
         assertEquals(listOf(4), deriveAlerts(afterGap).map { it.sampleIndex })
 
-        val interruptedRise = GeneratedFixture.createSession().copy(
-            detectorSettings = DetectorSettings(30, 3),
-            records = listOf(
-                ReadingRecord(sample(0, 31)), ReadingRecord(sample(1, 31)),
-                DataLossMarker(1, 2_000_000_000L, "sensor failure"),
-                ReadingRecord(sample(2, 31)), ReadingRecord(sample(3, 31)), ReadingRecord(sample(4, 31)),
-            ),
-        )
+        val interruptedRise =
+            GeneratedFixture.createSession().copy(
+                detectorSettings = DetectorSettings(30, 3),
+                records =
+                    listOf(
+                        ReadingRecord(sample(0, 31)),
+                        ReadingRecord(sample(1, 31)),
+                        DataLossMarker(1, 2_000_000_000L, "sensor failure"),
+                        ReadingRecord(sample(2, 31)),
+                        ReadingRecord(sample(3, 31)),
+                        ReadingRecord(sample(4, 31)),
+                    ),
+            )
         assertEquals(listOf(4), deriveAlerts(interruptedRise).map { it.sampleIndex })
     }
 
     @Test
     fun experimentRunsAlignToTheirOwnStartAndKeepGapAndOriginalSampleIdentity() {
-        fun session(start: Long, temperatures: List<Int>, humidities: List<Int>, withGap: Boolean): SignalSession {
+        fun session(
+            start: Long,
+            temperatures: List<Int>,
+            humidities: List<Int>,
+            withGap: Boolean,
+        ): SignalSession {
             val records = mutableListOf<SessionRecord>()
             temperatures.forEachIndexed { index, value ->
                 if (withGap && index == 2) records += SequenceGap(2, 2, 4, start + 8_000_000_000L)
@@ -548,7 +663,12 @@ class SignalEngineTest {
         val second = session(80_000_000_000L, listOf(18, 20, 25), listOf(30, 34, 37), withGap = false)
         val temperature = ExperimentComparisonEngine.compare(first, second, "Temperature")
         assertEquals(listOf(0L, 2_000_000_000L, 8_000_000_000L, 10_000_000_000L), temperature.first.points.map { it.elapsedNanos })
-        assertEquals(10_000_000_000L, temperature.first.points.first().originalTimestampNanos)
+        assertEquals(
+            10_000_000_000L,
+            temperature.first.points
+                .first()
+                .originalTimestampNanos,
+        )
         assertEquals(listOf(0L, 2_000_000_000L, 4_000_000_000L), temperature.second.points.map { it.elapsedNanos })
         assertEquals(listOf(0L, 1L, 4L, 5L), temperature.first.points.map { it.sequence })
         assertEquals(listOf(true, false, true, false), temperature.first.points.map { it.breakBefore })
@@ -573,9 +693,23 @@ class SignalEngineTest {
         assertEquals(session.toList(), notebook.recording(notebook.selectedExperiment()!!.runs[0])!!.toList())
 
         val restored = ExperimentNotebookController(storage)
-        assertEquals(id, restored.state.value.experiments.single().id)
-        assertEquals(listOf("Window closed", "Window open"), restored.state.value.experiments.single().runs.map { it.label })
-        assertEquals(notebook.state.value.experiments, ExperimentNotebookCodec.decode(ExperimentNotebookCodec.encode(notebook.state.value.experiments)))
+        assertEquals(
+            id,
+            restored.state.value.experiments
+                .single()
+                .id,
+        )
+        assertEquals(
+            listOf("Window closed", "Window open"),
+            restored.state.value.experiments
+                .single()
+                .runs
+                .map { it.label },
+        )
+        assertEquals(
+            notebook.state.value.experiments,
+            ExperimentNotebookCodec.decode(ExperimentNotebookCodec.encode(notebook.state.value.experiments)),
+        )
     }
 
     @Test
@@ -599,7 +733,12 @@ class SignalEngineTest {
         workbench.openSessionBytes(corrupt)
         assertEquals(corrupt.toList(), workbench.recordingBytesForArchive()!!.toList())
         val recoveryExport = workbench.exportCurrentSession()!!
-        assertTrue(SessionCodec.decode(recoveryExport).session.integrityHistory.any { it.contains("corrupted", true) })
+        assertTrue(
+            SessionCodec
+                .decode(recoveryExport)
+                .session.integrityHistory
+                .any { it.contains("corrupted", true) },
+        )
     }
 
     @Test
@@ -613,17 +752,35 @@ class SignalEngineTest {
         assertTrue(buffer.snapshot().isEmpty())
     }
 
-    private fun frame(sequence: Long, uptimeMillis: Long, temperature: Int, humidity: Int): String {
+    private fun frame(
+        sequence: Long,
+        uptimeMillis: Long,
+        temperature: Int,
+        humidity: Int,
+    ): String {
         val payload = "NMBX1,$sequence,$uptimeMillis,$temperature,$humidity"
         return "$payload*${crc16Ccitt(payload).toString(16).uppercase().padStart(4, '0')}\n"
     }
 
     private fun legacyEmptySession(): ByteArray {
         val bytes = mutableListOf<Byte>()
-        fun writeByte(value: Int) { bytes += value.toByte() }
-        fun writeShort(value: Int) { writeByte(value ushr 8); writeByte(value) }
-        fun writeInt(value: Int) { for (shift in 24 downTo 0 step 8) writeByte(value ushr shift) }
-        fun writeBytes(value: ByteArray) { value.forEach(bytes::add) }
+
+        fun writeByte(value: Int) {
+            bytes += value.toByte()
+        }
+
+        fun writeShort(value: Int) {
+            writeByte(value ushr 8)
+            writeByte(value)
+        }
+
+        fun writeInt(value: Int) {
+            for (shift in 24 downTo 0 step 8) writeByte(value ushr shift)
+        }
+
+        fun writeBytes(value: ByteArray) {
+            value.forEach(bytes::add)
+        }
 
         writeBytes("NUMBIEX1".encodeToByteArray())
         writeByte(TimestampOrigin.RECORDING_START.ordinal)
@@ -645,13 +802,33 @@ class SignalEngineTest {
         return bytes.toByteArray()
     }
 
-    private fun legacyReadingSession(version: Int, temperature: Int, humidity: Int): ByteArray {
+    private fun legacyReadingSession(
+        version: Int,
+        temperature: Int,
+        humidity: Int,
+    ): ByteArray {
         val bytes = mutableListOf<Byte>()
-        fun writeByte(value: Int) { bytes += value.toByte() }
-        fun writeShort(value: Int) { writeByte(value ushr 8); writeByte(value) }
-        fun writeInt(value: Int) { for (shift in 24 downTo 0 step 8) writeByte(value ushr shift) }
-        fun writeLong(value: Long) { for (shift in 56 downTo 0 step 8) writeByte((value ushr shift).toInt()) }
-        fun writeBytes(value: ByteArray) { value.forEach(bytes::add) }
+
+        fun writeByte(value: Int) {
+            bytes += value.toByte()
+        }
+
+        fun writeShort(value: Int) {
+            writeByte(value ushr 8)
+            writeByte(value)
+        }
+
+        fun writeInt(value: Int) {
+            for (shift in 24 downTo 0 step 8) writeByte(value ushr shift)
+        }
+
+        fun writeLong(value: Long) {
+            for (shift in 56 downTo 0 step 8) writeByte((value ushr shift).toInt())
+        }
+
+        fun writeBytes(value: ByteArray) {
+            value.forEach(bytes::add)
+        }
 
         writeBytes("NUMBIEX$version".encodeToByteArray())
         writeByte(TimestampOrigin.RECORDING_START.ordinal)
@@ -681,13 +858,17 @@ class SignalEngineTest {
         return bytes.toByteArray()
     }
 
-    private fun sample(sequence: Long, temperature: Int) = SensorSample(sequence, sequence * 2_000_000_000L, temperature, 45)
+    private fun sample(
+        sequence: Long,
+        temperature: Int,
+    ) = SensorSample(sequence, sequence * 2_000_000_000L, temperature, 45)
 
-    private fun compareFixture(session: SignalSession) = PipelineComparisonEngine.compare(
-        session,
-        "Permissive",
-        PipelinePresets.permissive,
-        "Sustained",
-        PipelinePresets.sustained,
-    )
+    private fun compareFixture(session: SignalSession) =
+        PipelineComparisonEngine.compare(
+            session,
+            "Permissive",
+            PipelinePresets.permissive,
+            "Sustained",
+            PipelinePresets.sustained,
+        )
 }

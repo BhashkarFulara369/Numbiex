@@ -56,37 +56,43 @@ object PipelineComparisonEngine {
         val firstByIndex = firstAlerts.associateBy { it.sampleIndex }
         val secondByIndex = secondAlerts.associateBy { it.sampleIndex }
         val resultIndices = (firstByIndex.keys + secondByIndex.keys).sorted()
-        val episodes = buildEpisodes(
-            session,
-            firstSettings,
-            secondSettings,
-        ).map { indices ->
-            ComparisonEpisode(
-                firstSampleIndex = indices.first(),
-                lastSampleIndex = indices.last(),
-                firstAlerts = firstAlerts.filter { it.sampleIndex in indices.first()..indices.last() },
-                secondAlerts = secondAlerts.filter { it.sampleIndex in indices.first()..indices.last() },
-            )
-        }
+        val episodes =
+            buildEpisodes(
+                session,
+                firstSettings,
+                secondSettings,
+            ).map { indices ->
+                ComparisonEpisode(
+                    firstSampleIndex = indices.first(),
+                    lastSampleIndex = indices.last(),
+                    firstAlerts = firstAlerts.filter { it.sampleIndex in indices.first()..indices.last() },
+                    secondAlerts = secondAlerts.filter { it.sampleIndex in indices.first()..indices.last() },
+                )
+            }
 
         return PipelineComparisonResult(
             first = ThresholdPipeline(firstName, firstSettings, firstAlerts),
             second = ThresholdPipeline(secondName, secondSettings, secondAlerts),
-            sampleResults = resultIndices.map { index ->
-                SampleComparison(
-                    sampleIndex = index,
-                    sample = samples[index],
-                    firstSettings = firstSettings,
-                    secondSettings = secondSettings,
-                    firstAlert = firstByIndex[index],
-                    secondAlert = secondByIndex[index],
-                )
-            },
+            sampleResults =
+                resultIndices.map { index ->
+                    SampleComparison(
+                        sampleIndex = index,
+                        sample = samples[index],
+                        firstSettings = firstSettings,
+                        secondSettings = secondSettings,
+                        firstAlert = firstByIndex[index],
+                        secondAlert = secondByIndex[index],
+                    )
+                },
             episodes = episodes,
         )
     }
 
-    private fun buildEpisodes(session: SignalSession, firstSettings: DetectorSettings, secondSettings: DetectorSettings): List<List<Int>> {
+    private fun buildEpisodes(
+        session: SignalSession,
+        firstSettings: DetectorSettings,
+        secondSettings: DetectorSettings,
+    ): List<List<Int>> {
         val episodes = mutableListOf<List<Int>>()
         var current = mutableListOf<Int>()
         var sampleIndex = 0
@@ -103,10 +109,12 @@ object PipelineComparisonEngine {
                     finishEpisode()
                     previousSequence = record.nextSequence - 1L
                 }
+
                 is DataLossMarker -> {
                     finishEpisode()
                     previousSequence = null
                 }
+
                 is ReadingRecord -> {
                     val sample = record.sample
                     if (previousSequence?.let { sample.sampleSequence != it + 1L } == true) {
@@ -114,8 +122,9 @@ object PipelineComparisonEngine {
                     }
                     val firstValue = sample.channelValue(firstSettings.channelName)?.value
                     val secondValue = sample.channelValue(secondSettings.channelName)?.value
-                    val isInEpisode = firstValue?.let { firstSettings.comparison.matches(it, firstSettings.threshold) } == true ||
-                        secondValue?.let { secondSettings.comparison.matches(it, secondSettings.threshold) } == true
+                    val isInEpisode =
+                        firstValue?.let { firstSettings.comparison.matches(it, firstSettings.threshold) } == true ||
+                            secondValue?.let { secondSettings.comparison.matches(it, secondSettings.threshold) } == true
                     if (!sample.isValid() || !isInEpisode) {
                         finishEpisode()
                     } else {
@@ -132,11 +141,18 @@ object PipelineComparisonEngine {
 }
 
 /** Matches the serial decoder's accepted sensor and clock domain. */
-fun SensorSample.isValid(): Boolean = sampleSequence >= 0L && capturedAtNanos >= 0L && when {
-    channels.isNotEmpty() -> channels.all { it.name.isNotBlank() && it.unit.isNotBlank() && it.value.isFinite() } &&
-        channels.map { canonicalTelemetryChannel(it.name).lowercase() }.distinct().size == channels.size
-    else -> false
-}
+fun SensorSample.isValid(): Boolean =
+    sampleSequence >= 0L && capturedAtNanos >= 0L &&
+        when {
+            channels.isNotEmpty() -> {
+                channels.all { it.name.isNotBlank() && it.unit.isNotBlank() && it.value.isFinite() } &&
+                    channels.map { canonicalTelemetryChannel(it.name).lowercase() }.distinct().size == channels.size
+            }
+
+            else -> {
+                false
+            }
+        }
 
 object PipelinePresets {
     val permissive = DetectorSettings(threshold = 30.0, requiredConsecutiveSamples = 1)
