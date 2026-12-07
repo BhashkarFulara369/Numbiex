@@ -9,12 +9,18 @@
     <a href="sharedUI"><img src="https://img.shields.io/badge/Compose-Multiplatform-4285f4?logo=jetpackcompose&amp;logoColor=white" alt="Compose Multiplatform"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748b" alt="MIT license"></a>
   </p>
-  <p><a href="https://www.youtube.com/watch?v=-VVnKU3mYKg"><strong>Watch the 1-minute demo</strong></a> · <a href="https://github.com/BhashkarFulara369/Numbiex/releases"><strong>Download the preview</strong></a> · <a href="docs/SETUP.md"><strong>Build from source</strong></a></p>
+  <p><a href="#demo"><strong>Watch the 1-minute demo</strong></a> · <a href="https://github.com/BhashkarFulara369/Numbiex/releases"><strong>Download the preview</strong></a> · <a href="docs/SETUP.md"><strong>Build from source</strong></a></p>
 </div>
 
 > My room felt cool. My Arduino said 40 °C. Would my app catch it?
 
 Numbiex lets you replay that reading, inspect what happened around it, and see which alert rule would fire. Capture an Arduino signal on Windows, use built-in sensors on Android, or start with a sample.
+
+## Demo
+
+[Watch on YouTube](https://www.youtube.com/watch?v=-VVnKU3mYKg) · [Open the GitHub issue MP4](https://github.com/user-attachments/assets/16b9f8dd-80df-491c-83c1-23422fc703d3)
+
+https://github.com/user-attachments/assets/16b9f8dd-80df-491c-83c1-23422fc703d3
 
 ## Follow the evidence
 
@@ -36,49 +42,7 @@ Samples, capture, replay, notebooks, and Arcade practice run offline. An alert e
 
 ## Architecture
 
-```mermaid
-flowchart TB
-  subgraph sources["Signal sources"]
-    direction LR
-    Arduino["Arduino / DHT11<br/>Windows USB serial"]
-    Phone["Android sensors<br/>Light · Pressure · Acceleration"]
-    Samples["Built-in samples<br/>Simulator · Arcade telemetry"]
-  end
-
-  subgraph local["Android and Windows · offline workbench"]
-    direction LR
-    Compose["Compose Multiplatform<br/>Workbench · Pipeline Lab · Notebook"]
-    Kotlin["Shared Kotlin logic<br/>Codec · Replay · Rules · Comparison"]
-    Files["Local evidence<br/>.nmbx recordings · Notebooks"]
-    Compose --> Kotlin --> Files
-  end
-
-  subgraph cloud["Optional publishing · Supabase"]
-    direction LR
-    Publish["Publisher sign-in<br/>Auth · Publish API"]
-    Data["Postgres metadata<br/>Private recording storage"]
-    Resolve["view-share Edge Function<br/>Token check · Signed URLs"]
-    Publish --> Data
-    Resolve -->|"Resolve link"| Data
-  end
-
-  Arduino --> Compose
-  Phone --> Compose
-  Samples --> Compose
-  Files -->|"Publish selected runs"| Publish
-  Browser["Read-only browser viewer<br/>React · Kotlin/JS"] -->|"Open share token"| Resolve
-  Data -->|"Download selected recordings"| Browser
-  Kotlin -.->|"Kotlin/JS build"| Browser
-
-  classDef input fill:#edf8f7,stroke:#338b81,color:#102e2b
-  classDef native fill:#e8f0ff,stroke:#5275b0,color:#152b4e
-  classDef cloudNode fill:#eff7e9,stroke:#69934c,color:#203616
-  classDef viewer fill:#f3edff,stroke:#8060ba,color:#362450
-  class Arduino,Phone,Samples input
-  class Compose,Kotlin,Files native
-  class Publish,Data,Resolve cloudNode
-  class Browser viewer
-```
+[![Numbiex architecture showing offline capture, shared Kotlin analysis, local notebooks, and optional Supabase publishing](docs/media/architecture.svg)](docs/media/architecture.svg)
 
 Android and Windows share the Compose screens and Kotlin analysis logic. The React viewer uses a Kotlin/JS build of the same recording codec and comparison engine. Supabase handles publishing, private storage, and revocable share links. [Module boundaries and data invariants](docs/ARCHITECTURE.md)
 
@@ -98,12 +62,5 @@ Android and Windows share the Compose screens and Kotlin analysis logic. The Rea
 Deploy the Supabase migrations and `view-share` function. Set the viewer’s public Supabase project settings, then use **Publish experiment…** in a notebook to create a browser link. The link gives readers access to the selected runs without an account. [Supabase and viewer setup](docs/SETUP.md#deploy-your-own-backend-and-viewer)
 
 If Vercel displays **“This share link is incomplete or the viewer is not configured”**, open the full link with `?share=…`. If the token is present, check that `VITE_NUMBIEX_SHARE_API` is set for that deployment. Set the public Supabase key alongside it, then redeploy so Vite includes the values in the build. [Vercel troubleshooting](docs/SETUP.md#vercel-troubleshooting)
-
-<details>
-<summary>GitHub video attachment</summary>
-
-https://github.com/user-attachments/assets/16b9f8dd-80df-491c-83c1-23422fc703d3
-
-</details>
 
 [Demo walkthrough](docs/DEMO_SCRIPT.md) · [Project essay](essay.txt) · [MIT license](LICENSE)

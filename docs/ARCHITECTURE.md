@@ -2,15 +2,7 @@
 
 Numbiex is organized so the signal rules and portable recording format stay independent of Android, desktop, Compose, and web presentation code.
 
-```mermaid
-flowchart LR
-  Android[Android host<br/>SAF · sensors · preferences] --> UI[sharedUI<br/>Compose screens · presentation state]
-  Desktop[Desktop host<br/>serial · file dialogs · LAN host] --> UI
-  UI --> Core[sharedLogic<br/>sessions · sources · detection · comparison · Arcade rules]
-  Web[React share viewer] --> JsAPI[Kotlin/JS facade]
-  JsAPI --> Core
-  Cloud[Supabase<br/>optional publish and read-only shares] -.-> Core
-```
+[![Numbiex system architecture](media/architecture.svg)](media/architecture.svg)
 
 ## Boundaries
 
